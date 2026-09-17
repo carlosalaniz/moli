@@ -547,6 +547,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     OfflineAudioCompletionEvent: Event;
     AudioProcessingEvent: Event;
     OfflineAudioContext: BaseAudioContext;
+    Observable;
     OffscreenCanvas: EventTarget;
     OffscreenCanvasRenderingContext2D;
     Option;
@@ -749,6 +750,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     StyleSheet;
     StyleSheetList;
     SubmitEvent: Event;
+    Subscriber;
     SubtleCrypto;
     SyncEvent: ExtendableEvent;
     SyncManager;
