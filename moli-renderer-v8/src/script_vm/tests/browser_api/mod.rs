@@ -38,6 +38,8 @@ mod css_image_worker;
 mod css_unparsed_worker;
 mod date_locale;
 mod details;
+mod document_domain_lifetime;
+mod document_domain_setter;
 mod document_open_navigation_abort;
 mod document_open_origin;
 mod event_handlers;
@@ -139,9 +141,6 @@ mod worker_listener_invocation;
 mod worker_options;
 
 mod control_activation;
-mod document_domain_lifetime;
-mod document_domain_setter;
-
 mod error_event_init;
 mod keyboard_event_init;
 mod message_event_init;
