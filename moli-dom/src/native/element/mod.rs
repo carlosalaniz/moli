@@ -307,12 +307,18 @@ impl Element {
     }
 
     pub fn attribute_utf16_units(&self, name: &str) -> Option<&[u16]> {
-        let qualified_name = self
+        let attribute = self
             .attributes
             .iter()
-            .find(|attribute| attribute.name_matches(name))
-            .map(Attribute::name)?;
-        self.rare_data.attribute_utf16_units(&qualified_name)
+            .find(|attribute| attribute.name_matches(name))?;
+        self.rare_data.attribute_utf16_units(attribute)
+    }
+
+    pub fn attribute_ns_utf16_units(&self, namespace: &str, local_name: &str) -> Option<&[u16]> {
+        let attribute = self.attributes.iter().find(|attribute| {
+            attribute.namespace() == namespace && attribute.local_name() == local_name
+        })?;
+        self.rare_data.attribute_utf16_units(attribute)
     }
 
     pub fn attribute_ns(&self, namespace: &str, local_name: &str) -> Option<&str> {
@@ -1652,11 +1658,10 @@ impl Element {
             // insertion paths). Once an attribute is matched by its existing qualified name, we
             // preserve its current namespace/prefix and only update the value. Callers that need
             // namespace/local-name replacement semantics must go through `set_attribute_ns()`.
-            let qualified_name = self.attributes[index].name();
             if self.attributes[index].value() == value
                 && self
                     .rare_data
-                    .attribute_utf16_units(&qualified_name)
+                    .attribute_utf16_units(&self.attributes[index])
                     .is_none()
             {
                 self.invalidate_svg_attribute_at(index);
@@ -1665,7 +1670,7 @@ impl Element {
             self.attributes[index].set_value(value);
             self.invalidate_svg_attribute_at(index);
             self.rare_data
-                .set_attribute_utf16_units(qualified_name, None);
+                .set_attribute_utf16_units(&self.attributes[index], None);
             if !self.attributes[index].namespace().is_empty() {
                 return true;
             }
@@ -1700,7 +1705,7 @@ impl Element {
         value: String,
         units: Vec<u16>,
     ) -> bool {
-        self.synchronize_element_reference_attribute(&namespace, &local_name);
+        self.synchronize_attribute_state_before_change(&namespace, &local_name, Some(&value));
         let next_value = value.clone();
         let value_utf16_units =
             utf16_units_contain_unpaired_surrogate(&units).then(|| units.into_boxed_slice());
@@ -1709,9 +1714,10 @@ impl Element {
             .iter()
             .position(|attribute| attribute.name_matches(&local_name))
         {
-            let qualified_name = self.attributes[index].name();
             if self.attributes[index].value() == value
-                && self.rare_data.attribute_utf16_units(&qualified_name)
+                && self
+                    .rare_data
+                    .attribute_utf16_units(&self.attributes[index])
                     == value_utf16_units.as_deref()
             {
                 self.invalidate_svg_attribute_at(index);
@@ -1720,7 +1726,7 @@ impl Element {
             self.attributes[index].set_value(value);
             self.invalidate_svg_attribute_at(index);
             self.rare_data
-                .set_attribute_utf16_units(qualified_name, value_utf16_units);
+                .set_attribute_utf16_units(&self.attributes[index], value_utf16_units);
             let attribute_local_name = self.attributes[index].local_name.clone();
             self.sync_control_state_from_attribute(
                 attribute_local_name.as_ref(),
@@ -1735,18 +1741,13 @@ impl Element {
         self.rare_data
             .invalidate_svg_attribute(attribute.namespace(), attribute.local_name());
         self.attributes.push(attribute);
-        let qualified_name = self
+        let attribute = self
             .attributes
             .last()
-            .expect("new attribute must be present")
-            .name();
+            .expect("new attribute must be present");
         self.rare_data
-            .set_attribute_utf16_units(qualified_name, value_utf16_units);
-        self.sync_control_state_from_attribute(
-            attribute_local_name.as_ref(),
-            Some(&next_value),
-            true,
-        );
+            .set_attribute_utf16_units(attribute, value_utf16_units);
+        self.sync_control_state_from_attribute(attribute_local_name.as_ref(), Some(&next_value), true);
         true
     }
 
@@ -1757,41 +1758,63 @@ impl Element {
         prefix: Option<String>,
         value: String,
     ) -> bool {
-        self.set_attribute_ns_with_prefix_mode(local_name, namespace, prefix, value, false)
+        self.set_attribute_ns_with_utf16_units(local_name, namespace, prefix, value, None, false)
     }
 
-    pub(super) fn set_attribute_ns_with_prefix_mode(
+    pub fn set_attribute_ns_utf16_units(
         &mut self,
         local_name: String,
         namespace: String,
         prefix: Option<String>,
         value: String,
+        units: Vec<u16>,
+    ) -> bool {
+        self.set_attribute_ns_with_utf16_units(
+            local_name,
+            namespace,
+            prefix,
+            value,
+            Some(units),
+            false,
+        )
+    }
+
+    pub(super) fn set_attribute_ns_with_utf16_units(
+        &mut self,
+        local_name: String,
+        namespace: String,
+        prefix: Option<String>,
+        value: String,
+        units: Option<Vec<u16>>,
         replace_existing_prefix: bool,
     ) -> bool {
+        let units = units
+            .filter(|units| utf16_units_contain_unpaired_surrogate(units))
+            .map(Vec::into_boxed_slice);
         self.synchronize_attribute_state_before_change(&namespace, &local_name, Some(&value));
         let next_value = value.clone();
         if let Some(index) = self.attributes.iter().position(|attribute| {
             attribute.local_name() == local_name && attribute.namespace() == namespace
         }) {
-            let attribute = &mut self.attributes[index];
-            let prefix_changed = replace_existing_prefix && attribute.prefix() != prefix.as_deref();
-            let qualified_name = attribute.name();
-            if !prefix_changed && attribute.value() == value
+            let prefix_changed =
+                replace_existing_prefix && self.attributes[index].prefix() != prefix.as_deref();
+            if !prefix_changed
+                && self.attributes[index].value() == value
                 && self
                     .rare_data
-                    .attribute_utf16_units(&qualified_name)
-                    .is_none()
+                    .attribute_utf16_units(&self.attributes[index])
+                    == units.as_deref()
             {
                 self.invalidate_svg_attribute_at(index);
                 return false;
             }
             if prefix_changed {
-                attribute.prefix = prefix.map(Into::into);
+                self.attributes[index].prefix = prefix.map(Into::into);
             }
-            attribute.set_value(value);
+            self.attributes[index].set_value(value);
             self.invalidate_svg_attribute_at(index);
             self.rare_data
-                .set_attribute_utf16_units(qualified_name, None);
+                .set_attribute_utf16_units(&self.attributes[index], units);
             if namespace.is_empty() {
                 self.sync_control_state_from_attribute(&local_name, Some(&next_value), false);
             }
@@ -1806,6 +1829,11 @@ impl Element {
         self.rare_data
             .invalidate_svg_attribute(attribute.namespace(), attribute.local_name());
         self.attributes.push(attribute);
+        let attribute = self
+            .attributes
+            .last()
+            .expect("new attribute must be present");
+        self.rare_data.set_attribute_utf16_units(attribute, units);
         if let Some(name) = attribute_local_name {
             self.sync_control_state_from_attribute(name.as_ref(), Some(&next_value), true);
         }
@@ -1815,8 +1843,7 @@ impl Element {
     fn did_remove_attribute(&mut self, attribute: &Attribute) {
         self.rare_data
             .invalidate_svg_attribute(attribute.namespace(), attribute.local_name());
-        self.rare_data
-            .set_attribute_utf16_units(attribute.name(), None);
+        self.rare_data.set_attribute_utf16_units(attribute, None);
         if self.is_html_element("dialog")
             && self.dialog_modal()
             && attribute.namespace().is_empty()
