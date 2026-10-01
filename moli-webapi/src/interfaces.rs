@@ -138,6 +138,8 @@ moli_webapi_declare::declare_web_api_catalog! {
     PerformanceServerTiming;
     ReportBody;
     ReportingObserver;
+    SpeechSynthesisErrorEvent: SpeechSynthesisEvent;
+    SpeechSynthesisEvent: Event;
     AbortController;
     AbortSignal: EventTarget;
     Scheduler;
@@ -736,8 +738,8 @@ moli_webapi_declare::declare_web_api_catalog! {
     SharedWorker: EventTarget;
     SharedWorkerGlobalScope: WorkerGlobalScope;
     SpeechSynthesis: EventTarget;
-    SpeechSynthesisEvent: Event;
-    SpeechSynthesisErrorEvent: SpeechSynthesisEvent;
+
+
     SpeechSynthesisUtterance: EventTarget;
     SpeechSynthesisVoice;
     StaticRange: AbstractRange;
