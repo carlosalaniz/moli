@@ -163,8 +163,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     AudioBufferSourceNode: AudioScheduledSourceNode;
     AudioContext: BaseAudioContext;
     AudioDestinationNode: AudioNode;
-
-
     AudioNode: EventTarget;
     AudioScheduledSourceNode: AudioNode;
     AudioParam;
@@ -366,14 +364,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     GeolocationCoordinates;
     GeolocationPosition;
     GeolocationPositionError;
-
-
-
-
-
-
-
-
     HTMLAllCollection;
     HTMLAnchorElement: HTMLElement;
     HTMLAreaElement: HTMLElement;
@@ -475,7 +465,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     IdleDeadline;
     IdleDetector: EventTarget;
     Image;
-
     ImageBitmap;
     ImageData;
     InputEvent: UIEvent;
@@ -484,8 +473,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     IntersectionObserverEntry;
     KeyboardEvent: UIEvent;
     KeyframeEffect: AnimationEffect;
-
-
     Location;
     MathMLElement: Element;
     MathMLAnchorElement: MathMLElement;
@@ -493,33 +480,16 @@ moli_webapi_declare::declare_web_api_catalog! {
     MediaDeviceInfo;
     InputDeviceCapabilities;
     InputDeviceInfo: MediaDeviceInfo;
-
-
     MediaDevices: EventTarget;
     MediaElementAudioSourceNode: AudioNode;
     WakeLock;
     WakeLockSentinel: EventTarget;
     MediaError;
-
-
-
-
     MediaList;
     MediaQueryList: EventTarget;
     MediaQueryListEvent: Event;
-
-
-
-
-
     MediaSource: EventTarget;
     MemoryInfo;
-
-
-
-
-
-
     MessageChannel;
     MessageEvent: Event;
     MessagePort: EventTarget;
@@ -559,11 +529,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     PageSwapEvent: Event;
     PageTransitionEvent: Event;
     Path2D;
-
-
-
-
-
     Performance: EventTarget;
     PerformanceEntry;
     PerformanceMark: PerformanceEntry;
@@ -591,26 +556,15 @@ moli_webapi_declare::declare_web_api_catalog! {
     PushSubscription;
     PushSubscriptionOptions;
     QuotaExceededError: DOMException;
-
     RTCDataChannel: EventTarget;
-
-
-
-
     RTCIceCandidate;
-
     RTCEncodedAudioFrame;
     RTCEncodedVideoFrame;
     RTCPeerConnection: EventTarget;
     RTCPeerConnectionIceEvent: Event;
     RTCDataChannelEvent: Event;
-
     RTCRtpReceiver;
-
-
-
     RTCSessionDescription;
-
     RadioNodeList: NodeList;
     OpaqueRange: AbstractRange;
     Range: AbstractRange;
@@ -621,9 +575,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     ReadableStreamBYOBRequest;
     ReadableStreamDefaultController;
     ReadableStreamDefaultReader;
-
     Request;
-
     ResizeObserver;
     ResizeObserverEntry;
     ResizeObserverSize;
@@ -687,12 +639,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     SVGStopElement: SVGElement;
     SVGElement: Element;
     SVGEllipseElement: SVGGeometryElement;
-
-
-
-
-
-
     SVGForeignObjectElement: SVGGraphicsElement;
     SVGGElement: SVGGraphicsElement;
     SVGGeometryElement: SVGGraphicsElement;
@@ -742,8 +688,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     SharedWorker: EventTarget;
     SharedWorkerGlobalScope: WorkerGlobalScope;
     SpeechSynthesis: EventTarget;
-
-
     SpeechSynthesisUtterance: EventTarget;
     SpeechSynthesisVoice;
     StaticRange: AbstractRange;
@@ -775,8 +719,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     TextTrackCueList;
     TextTrackList: EventTarget;
     ToggleEvent: Event;
-
-
     ToolActivatedEvent: Event;
     ToolCancelEvent: Event;
     Touch;
@@ -798,8 +740,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     URLSearchParams;
     URLSearchParamsIterator = "URLSearchParams Iterator";
     UserActivation;
-
-
     VTTCue: TextTrackCue;
     VTTRegion;
     ValidityState;
@@ -828,9 +768,6 @@ moli_webapi_declare::declare_web_api_catalog! {
     WebGLTransformFeedback: WebGLObject;
     WebGLVertexArrayObject: WebGLObject;
     WebGLUniformLocation;
-
-
-
     WebSocket: EventTarget;
     WebSocketError: DOMException;
     WebSocketStream;
