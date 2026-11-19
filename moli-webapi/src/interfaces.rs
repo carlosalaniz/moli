@@ -537,6 +537,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     Path2D;
     Performance: EventTarget;
     PerformanceEntry;
+    PerformanceLongTaskTiming: PerformanceEntry;
     PerformanceMark: PerformanceEntry;
     PerformanceMeasure: PerformanceEntry;
     PerformanceNavigation;
@@ -711,6 +712,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     SubtleCrypto;
     SyncEvent: ExtendableEvent;
     SyncManager;
+    TaskAttributionTiming: PerformanceEntry;
     Text: CharacterData;
     TextDecoder;
     TextDecoderStream;
