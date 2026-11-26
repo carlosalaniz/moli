@@ -103,6 +103,9 @@ impl<'s> StyleValueFactory<'s> {
         property: &str,
     ) -> Option<v8::Local<'s, v8::Object>> {
         let value = match item {
+            StyleMapValue::TransformComponent(value) => {
+                return transforms::from_native_component(scope, &value, self);
+            }
             StyleMapValue::Specified(SpecifiedInput::Math(nodes)) => {
                 return self.expression(scope, &nodes, true);
             }

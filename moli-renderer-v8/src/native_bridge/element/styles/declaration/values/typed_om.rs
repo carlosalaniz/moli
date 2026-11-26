@@ -1,5 +1,10 @@
 use std::ops::ControlFlow;
-use style::properties::{ComputedValues, PropertyId};
+use style::{
+    moli_declaration_block::OpaqueValue,
+    properties::{LonghandId, PropertyId, ShorthandId},
+    properties_and_values::value::{ComputedValueComponent, ValueInner},
+    typed_om::TypedValue,
+};
 
 use super::{
     ComputedStyleRead, StyloComputedStyleSnapshot, computed_style_applies_with_observation,
@@ -57,49 +62,134 @@ impl ComputedStyleRead<'_> {
         selection: MapValueSelection,
     ) -> Vec<StyleMapValue> {
         self.with_map_sample(|sample| {
-            sampled_typed_values(sample.computed_values_ref(), &property.id, selection)
+            self.sampled_typed_values(&property.name, &property.id, sample, selection)
         })
     }
 
     pub(in crate::native_bridge::element::styles) fn typed_om_entries(&self) -> StyleMapEntries {
         self.with_map_sample(|sample| {
-            let values = sample.computed_values_ref();
             computed_properties_with_custom(sample.custom_property_names())
                 .map(|(property, id)| {
-                    let items = sampled_typed_values(values, &id, MapValueSelection::All);
+                    let items =
+                        self.sampled_typed_values(&property, &id, sample, MapValueSelection::All);
                     (property, items)
                 })
                 .collect()
         })
     }
-}
 
-fn sampled_typed_values(
-    values: &ComputedValues,
-    id: &PropertyId,
-    selection: MapValueSelection,
-) -> Vec<StyleMapValue> {
-    let mut items = Vec::with_capacity(1);
-    let mut visit = |item| {
-        items.push(item);
-        match selection {
-            MapValueSelection::First => ControlFlow::Break(()),
-            MapValueSelection::All => ControlFlow::Continue(()),
-        }
-    };
-    match id {
-        PropertyId::Custom(name) => {
-            if let Some(custom) = values.custom_properties().get_for_cssom(name) {
-                let _ =
-                    custom.visit_computed_items(&mut |item| visit(StyleMapValue::from_item(item)));
+    fn sampled_typed_values(
+        &self,
+        property: &str,
+        id: &PropertyId,
+        snapshot: &StyloComputedStyleSnapshot,
+        selection: MapValueSelection,
+    ) -> Vec<StyleMapValue> {
+        let values = snapshot.computed_values_ref();
+        let mut items = Vec::with_capacity(1);
+        let custom = match id {
+            PropertyId::Custom(name) => values.custom_properties().get_for_cssom(name),
+            _ => None,
+        };
+        let mut visit = |mut value: StyleMapValue| {
+            // A transform-function registration exposes a component, even
+            // when the same CSS text is also a valid transform-list.
+            if let StyleMapValue::Typed(TypedValue::Transform(list)) = &mut value
+                && list.len() == 1
+                && let Some(component) = custom.and_then(|custom| match custom.inner() {
+                    ValueInner::Component(value) => Some(value),
+                    ValueInner::List(list) => list.components.get(items.len()),
+                    ValueInner::Universal(_) => None,
+                })
+                && matches!(component, ComputedValueComponent::TransformFunction(_))
+            {
+                value = StyleMapValue::TransformComponent(Box::new(list.remove(0)));
             }
-        }
-        PropertyId::NonCustom(id) => match id.longhand_or_shorthand() {
-            Ok(longhand) => {
-                let _ = values.visit_computed_style_values(longhand, &mut visit);
+            items.push(value);
+            match selection {
+                MapValueSelection::First => ControlFlow::Break(()),
+                MapValueSelection::All => ControlFlow::Continue(()),
             }
-            Err(shorthand) => items.extend(values.computed_map_shorthand(shorthand)),
-        },
+        };
+        if let Some(longhand) = id.longhand_id() {
+            // Physical corners and column-rule lists have no scalar computed form.
+            if matches!(
+                property,
+                "column-rule-width"
+                    | "column-rule-style"
+                    | "border-image-repeat"
+                    | "border-top-left-radius"
+                    | "border-top-right-radius"
+                    | "border-bottom-left-radius"
+                    | "border-bottom-right-radius"
+            ) {
+                let _ = values.visit_computed_items(longhand, &mut |item| {
+                    visit(StyleMapValue::Opaque(OpaqueValue::text(item.css_text())))
+                });
+            } else {
+                let _ = values.visit_computed_style_values(longhand, &mut |value| {
+                    let resolves_to_color = match &value {
+                        StyleMapValue::Typed(TypedValue::Keyword(keyword)) => {
+                            keyword.0 == "currentcolor"
+                                || (property == "caret-color" && keyword.0 == "auto")
+                        }
+                        StyleMapValue::Opaque(value)
+                            if property.ends_with("color")
+                                || matches!(property, "fill" | "stroke") =>
+                        {
+                            value.css_text().is_some_and(|text| {
+                                text == "currentcolor"
+                                    || (property == "caret-color" && text == "auto")
+                            })
+                        }
+                        _ => false,
+                    };
+                    if resolves_to_color
+                        && let Some(color) = snapshot.resolved_property_value(
+                            PropertyId::NonCustom(LonghandId::Color.into()),
+                        )
+                    {
+                        return visit(StyleMapValue::Opaque(OpaqueValue::text(color)));
+                    }
+                    visit(value)
+                });
+            }
+            return items;
+        }
+        if matches!(id, PropertyId::Custom(_)) {
+            if let Some(custom) = custom {
+                let _ = custom
+                    .visit_computed_items(&mut |item| visit(StyleMapValue::from_item(item)));
+            }
+            return items;
+        }
+        if let Ok(shorthand) = id.as_shorthand() {
+            let Some(value) = values.computed_map_shorthand(shorthand) else {
+                return Vec::new();
+            };
+            if (shorthand == ShorthandId::VerticalAlign
+                || shorthand
+                    .longhands()
+                    .next()
+                    .is_some_and(LonghandId::is_logical))
+                && let StyleMapValue::Opaque(opaque) = &value
+                && let Some(text) = opaque.css_text()
+                && let Some(parsed) =
+                    style::moli_declaration_block::with_detached_style_context(|context| {
+                        moli_css_parse::ParsedCssomProperty::parse(property, &text, false, context)
+                    })
+            {
+                let mut typed = None;
+                let _ = parsed.visit_specified_items(&mut |item| {
+                    typed = item.reify();
+                    ControlFlow::Break(())
+                });
+                if let Some(value) = typed {
+                    return vec![StyleMapValue::Typed(value)];
+                }
+            }
+            return vec![value];
+        }
+        Vec::new()
     }
-    items
 }
