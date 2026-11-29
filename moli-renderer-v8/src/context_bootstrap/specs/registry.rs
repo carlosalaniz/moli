@@ -208,6 +208,14 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::RtcTrackEvent,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::EncodedAudioChunk::DESCRIPTOR,
+        kind: ConstructorKind::EncodedAudioChunk,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::EncodedVideoChunk::DESCRIPTOR,
+        kind: ConstructorKind::EncodedVideoChunk,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::LargestContentfulPaint::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
     },
@@ -1427,14 +1435,6 @@ const CONSTRUCTOR_SPECS_AFTER_STREAMS: &[ConstructorSpec] = &[
     ConstructorSpec {
         interface: web_api_interfaces::ImageBitmap::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::EncodedAudioChunk::DESCRIPTOR,
-        kind: ConstructorKind::EncodedAudioChunk,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::EncodedVideoChunk::DESCRIPTOR,
-        kind: ConstructorKind::EncodedVideoChunk,
     },
     ConstructorSpec {
         interface: web_api_interfaces::RTCPeerConnection::DESCRIPTOR,
