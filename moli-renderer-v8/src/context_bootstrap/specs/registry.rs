@@ -24,26 +24,6 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::PaymentMethodChangeEvent,
     },
     ConstructorSpec {
-        interface: web_api_interfaces::RTCEncodedAudioFrame::DESCRIPTOR,
-        kind: ConstructorKind::RtcEncodedAudioFrame,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::VideoColorSpace::DESCRIPTOR,
-        kind: ConstructorKind::VideoColorSpace,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::AudioData::DESCRIPTOR,
-        kind: ConstructorKind::AudioData,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::VideoFrame::DESCRIPTOR,
-        kind: ConstructorKind::VideoFrame,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::RTCEncodedVideoFrame::DESCRIPTOR,
-        kind: ConstructorKind::RtcEncodedVideoFrame,
-    },
-    ConstructorSpec {
         interface: web_api_interfaces::PictureInPictureEvent::DESCRIPTOR,
         kind: ConstructorKind::PictureInPictureEvent,
     },
@@ -140,6 +120,10 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::ImageBitmapRenderingContext::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::MediaEncryptedEvent::DESCRIPTOR,
         kind: ConstructorKind::MediaEncryptedEvent,
     },
@@ -156,12 +140,44 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::MediaRecorder,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::MediaSourceHandle::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::MediaStream::DESCRIPTOR,
+        kind: ConstructorKind::MediaStream,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::MediaStreamTrackEvent::DESCRIPTOR,
+        kind: ConstructorKind::MediaStreamTrackEvent,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::ImageCapture::DESCRIPTOR,
+        kind: ConstructorKind::ImageCapture,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::OverconstrainedError::DESCRIPTOR,
+        kind: ConstructorKind::OverconstrainedError,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::SourceBuffer::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
         interface: web_api_interfaces::SourceBufferList::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::VideoColorSpace::DESCRIPTOR,
+        kind: ConstructorKind::VideoColorSpace,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::VideoFrame::DESCRIPTOR,
+        kind: ConstructorKind::VideoFrame,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::AudioData::DESCRIPTOR,
+        kind: ConstructorKind::AudioData,
     },
     ConstructorSpec {
         interface: web_api_interfaces::AudioListener::DESCRIPTOR,
@@ -188,8 +204,44 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::RTCCertificate::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCDTMFSender::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::RTCDTMFToneChangeEvent::DESCRIPTOR,
         kind: ConstructorKind::RtcDtmfToneChangeEvent,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCDtlsTransport::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCEncodedAudioFrame::DESCRIPTOR,
+        kind: ConstructorKind::RtcEncodedAudioFrame,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCEncodedVideoFrame::DESCRIPTOR,
+        kind: ConstructorKind::RtcEncodedVideoFrame,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCError::DESCRIPTOR,
+        kind: ConstructorKind::RtcError,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCErrorEvent::DESCRIPTOR,
+        kind: ConstructorKind::RtcErrorEvent,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCIceTransport::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCPeerConnectionIceErrorEvent::DESCRIPTOR,
+        kind: ConstructorKind::RtcPeerConnectionIceErrorEvent,
     },
     ConstructorSpec {
         interface: web_api_interfaces::RTCRtpScriptTransform::DESCRIPTOR,
@@ -206,6 +258,22 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
     ConstructorSpec {
         interface: web_api_interfaces::KeyFrameRequestEvent::DESCRIPTOR,
         kind: ConstructorKind::KeyFrameRequestEvent,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCRtpSender::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCRtpTransceiver::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCSctpTransport::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::RTCStatsReport::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
         interface: web_api_interfaces::RTCTrackEvent::DESCRIPTOR,
@@ -240,8 +308,16 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::CSPViolationReportBody::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::PermissionsPolicyViolationReportBody::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::ReportingObserver::DESCRIPTOR,
-        kind: ConstructorKind::Shell { length: 1 },
+        kind: ConstructorKind::ReportingObserver,
     },
     ConstructorSpec {
         interface: web_api_interfaces::SpeechSynthesisErrorEvent::DESCRIPTOR,
@@ -1066,28 +1142,12 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
-        interface: web_api_interfaces::MediaStream::DESCRIPTOR,
-        kind: ConstructorKind::MediaStream,
-    },
-    ConstructorSpec {
         interface: web_api_interfaces::MediaStreamTrack::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
         interface: web_api_interfaces::CanvasCaptureMediaStreamTrack::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::OverconstrainedError::DESCRIPTOR,
-        kind: ConstructorKind::OverconstrainedError,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::MediaStreamTrackEvent::DESCRIPTOR,
-        kind: ConstructorKind::MediaStreamTrackEvent,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::ImageCapture::DESCRIPTOR,
-        kind: ConstructorKind::ImageCapture,
     },
     ConstructorSpec {
         interface: web_api_interfaces::MediaDevices::DESCRIPTOR,
@@ -1659,22 +1719,6 @@ const CONSTRUCTOR_SPECS_AFTER_STREAMS: &[ConstructorSpec] = &[
     ConstructorSpec {
         interface: web_api_interfaces::XMLSerializer::DESCRIPTOR,
         kind: ConstructorKind::XmlSerializer,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::ReportBody::DESCRIPTOR,
-        kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::CSPViolationReportBody::DESCRIPTOR,
-        kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::PermissionsPolicyViolationReportBody::DESCRIPTOR,
-        kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::ReportingObserver::DESCRIPTOR,
-        kind: ConstructorKind::ReportingObserver,
     },
     ConstructorSpec {
         interface: web_api_interfaces::ResizeObserver::DESCRIPTOR,
