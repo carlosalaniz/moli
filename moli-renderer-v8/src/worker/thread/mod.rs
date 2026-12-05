@@ -1134,8 +1134,8 @@ fn worker_has_pending_indexed_db_tasks(
     crate::context_bootstrap::indexed_db_has_pending_tasks(scope)
 }
 
-fn flush_one_worker_indexed_db_task(scope: &mut v8::PinScope<'_, '_>) {
-    run_worker_task(scope, crate::context_bootstrap::flush_next_indexed_db_task);
+fn flush_one_worker_indexed_db_task(scope: &mut v8::PinScope<'_, '_>) -> bool {
+    run_worker_task(scope, crate::context_bootstrap::flush_next_indexed_db_task)
 }
 
 fn flush_worker_module_fetches(
@@ -2579,12 +2579,6 @@ async fn worker_main(
                     &parent_tx,
                     &script_url,
                 );
-                drain_worker_dynamic_module_imports_for_context(
-                    worker_isolate.worker_isolate_mut(),
-                    &context,
-                    &state,
-                    &module_graph_fetch_tx,
-                );
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerClientMessage(message))) => {
                 if pending_module_bootstrap.is_some() {
@@ -2596,12 +2590,6 @@ async fn worker_main(
                     worker_isolate.worker_isolate_mut(),
                     &context,
                     *message,
-                );
-                drain_worker_dynamic_module_imports_for_context(
-                    worker_isolate.worker_isolate_mut(),
-                    &context,
-                    &state,
-                    &module_graph_fetch_tx,
                 );
             }
             WorkerLoopWake::Message(Some(WorkerMessage::Post(payload))) => {
@@ -2895,7 +2883,6 @@ async fn worker_main(
                     scope, &state, request_id, result,
                 );
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerSkipWaitingResult {
                 request_id,
@@ -2911,7 +2898,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 drain_service_worker_skip_waiting_result(scope, &state, request_id);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerClientsClaimResult {
                 request_id,
@@ -2932,7 +2918,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 drain_service_worker_clients_claim_result(scope, &state, request_id, claimed);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerClientQueryResult(
                 result,
@@ -3013,7 +2998,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 drain_service_worker_update_result(scope, &state, request_id, *result);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(
                 WorkerMessage::ServiceWorkerRegistrationQueryResult { request_id, result },
@@ -3028,7 +3012,6 @@ async fn worker_main(
                     scope, &state, request_id, *result,
                 );
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerUnregisterResult {
                 request_id,
@@ -3048,7 +3031,6 @@ async fn worker_main(
                     scope, &state, request_id, result,
                 );
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::ServiceWorkerRegistrationTask(task))) => {
                 if pending_module_bootstrap.is_some() {
@@ -3062,7 +3044,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 super::global_scope::apply_service_worker_registration_task(scope, *task);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(
                 WorkerMessage::ServiceWorkerRegistrationUpdateResult(result),
@@ -3276,15 +3257,11 @@ async fn worker_main(
                         worker_isolate.worker_isolate_mut(),
                         &callback,
                         &[],
+                        None,
                         &parent_tx,
                         &script_url,
                     );
                 }
-                let scope = pin!(v8::HandleScope::new(worker_isolate.worker_isolate_mut()));
-                let scope = &mut scope.init();
-                let ctx = v8::Local::new(scope, &context);
-                let scope = &mut v8::ContextScope::new(scope, ctx);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::RunWebTransportTask(task_id))) => {
                 let scope = pin!(v8::HandleScope::new(worker_isolate.worker_isolate_mut()));
@@ -3293,7 +3270,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 worker_webtransport_tasks.settle(scope, task_id);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::RunBitmapTask(task_id))) => {
                 // Bitmap decoding can also fulfill module top-level await.
@@ -3303,7 +3279,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 worker_bitmap_tasks.settle(scope, task_id);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::RunWebLocksTask(manager_id, event))) => {
                 // Lock callbacks can also fulfill module top-level await.
@@ -3313,7 +3288,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 worker_web_locks_tasks.dispatch(scope, manager_id, event);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::RunCanvasBlobTask(task_id))) => {
                 let scope = pin!(v8::HandleScope::new(worker_isolate.worker_isolate_mut()));
@@ -3322,7 +3296,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 worker_canvas_blob_tasks.settle(scope, task_id);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::DispatchPendingPromiseRejections)) => {
                 if pending_module_bootstrap.is_some() {
@@ -3374,7 +3347,6 @@ async fn worker_main(
                 let scope = &mut v8::ContextScope::new(scope, ctx);
                 crate::context_bootstrap::complete_nested_worker_script_load(scope, *completion);
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Message(Some(WorkerMessage::NestedWorkerEvent {
                 worker_id,
@@ -3566,9 +3538,7 @@ async fn worker_main(
                 let scope = &mut scope.init();
                 let ctx = v8::Local::new(scope, &context);
                 let scope = &mut v8::ContextScope::new(scope, ctx);
-                if crate::context_bootstrap::indexed_db_has_pending_tasks(scope) {
-                    flush_one_worker_indexed_db_task(scope);
-                } else {
+                if !flush_one_worker_indexed_db_task(scope) {
                     perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(
                         scope,
                     );
@@ -3626,7 +3596,6 @@ async fn worker_main(
                     )),
                 );
                 perform_worker_microtask_checkpoint_and_report_pending_promise_rejections(scope);
-                drain_worker_dynamic_module_imports(scope, &state, &module_graph_fetch_tx);
             }
             WorkerLoopWake::Xhr(Some(completion)) => {
                 run_worker_completion(
