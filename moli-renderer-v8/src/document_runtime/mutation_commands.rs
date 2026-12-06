@@ -2238,6 +2238,7 @@ pub(crate) struct RuntimeMutationApplyResult {
     changed_text_controls: Vec<(DomHandle, bool)>,
     selectedcontent_updates: Vec<DomHandle>,
     option_selectedness_changes: Vec<DomHandle>,
+    radio_checkedness_changes: Vec<DomHandle>,
     media_selection_resumes: Vec<DomHandle>,
     number_list_attribute_projections:
         Vec<context_bootstrap::svg_runtime::NumberListAttributeProjection>,
@@ -2290,6 +2291,7 @@ pub(super) fn finish_runtime_mutation_effects(
         changed_text_controls,
         selectedcontent_updates,
         option_selectedness_changes,
+        radio_checkedness_changes,
         media_selection_resumes,
         number_list_attribute_projections,
         svg_animation_documents,
@@ -2337,6 +2339,15 @@ pub(super) fn finish_runtime_mutation_effects(
         unsafe { &mut *host_ptr }.note_element_state_style_activity_with_old_state(
             option,
             StyloElementState::CHECKED,
+            None,
+        );
+    }
+    for radio in radio_checkedness_changes {
+        unsafe { &mut *host_ptr }.note_element_state_style_activity_with_old_state(
+            radio,
+            StyloElementState::CHECKED
+                | StyloElementState::INDETERMINATE
+                | StyloElementState::VALIDITY_STATES,
             None,
         );
     }
@@ -2742,6 +2753,7 @@ pub(super) fn prepare_runtime_mutation_effects(
         changed_text_controls: Vec::new(),
         selectedcontent_updates: effects.selectedcontent_updates().to_vec(),
         option_selectedness_changes: effects.style().option_selectedness_changes().to_vec(),
+        radio_checkedness_changes: effects.style().radio_checkedness_changes().to_vec(),
         media_selection_resumes: Vec::new(),
         number_list_attribute_projections: Vec::new(),
         svg_animation_documents: PageScriptHost::svg_animation_mutation_documents(
