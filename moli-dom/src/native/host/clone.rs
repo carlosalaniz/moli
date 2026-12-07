@@ -998,7 +998,8 @@ mod tests {
                 handle,
                 &|_| true,
                 crate::native::ShadowRootInclusion::None,
-                None
+                None,
+                None,
             ),
             Some(markup)
         );
