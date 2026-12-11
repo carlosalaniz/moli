@@ -1454,7 +1454,6 @@ css/css-typed-om/the-stylepropertymap/properties/offset-rotate.html
 css/css-typed-om/the-stylepropertymap/properties/outline-color.html
 css/css-typed-om/the-stylepropertymap/properties/overflow-clip-margin.html
 css/css-typed-om/the-stylepropertymap/properties/overflow-wrap.html
-css/css-typed-om/the-stylepropertymap/properties/paint-order.html
 css/css-typed-om/the-stylepropertymap/properties/perspective-origin.html
 css/css-typed-om/the-stylepropertymap/properties/pointer-events.html
 css/css-typed-om/the-stylepropertymap/properties/scroll-snap-align.html
