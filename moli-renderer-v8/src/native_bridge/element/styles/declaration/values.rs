@@ -9,7 +9,7 @@ use crate::{
         },
     },
 };
-use cssparser::{serialize_identifier, serialize_string};
+use cssparser::serialize_identifier;
 use moli_selector::html_directionality;
 use style::{
     properties::{ComputedValues, PropertyId},
@@ -557,4 +557,6 @@ pub(in crate::native_bridge::element::styles) use self::cssom_accessors::{
     style_property_index_exists_with_context, style_property_name_at_with_context,
     style_property_priority,
 };
-pub(crate) use self::specified_values::{css_animation_effect_keyframes, with_inline_longhand};
+pub(crate) use self::specified_values::{
+    css_animation_effect_keyframes, raw_inline_style_property_value, with_inline_longhand,
+};
