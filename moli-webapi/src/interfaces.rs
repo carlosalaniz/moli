@@ -244,6 +244,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     CSSStyleSheet: StyleSheet;
     CSSStyleValue;
     CSSSupportsRule: CSSConditionRule;
+    CSSSupportsConditionRule: CSSGroupingRule;
 
     CSSUnparsedValue: CSSStyleValue;
     CSSVariableReferenceValue;
