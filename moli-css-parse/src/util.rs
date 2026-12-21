@@ -1,16 +1,6 @@
 use std::borrow::Cow;
 use style::properties::{NonCustomPropertyId, PropertyId};
 
-/// Map a CSSOM property spelling that the underlying property parser does not
-/// yet recognize. Keep custom properties and the caller's whitespace intact.
-pub fn cssom_property_name_for_stylo(property: &str) -> &str {
-    if property.eq_ignore_ascii_case("font-width") {
-        "font-stretch"
-    } else {
-        property
-    }
-}
-
 // These legacy shorthands have their own grammar for unitless perspective
 // lengths. Project them to their longhands only for canonical name lookups.
 fn canonical_transform_name(name: String) -> String {
@@ -33,7 +23,7 @@ fn property_spelling(property: &str) -> String {
     if property == "cssFloat" {
         return "float".to_owned();
     }
-    cssom_property_name_for_stylo(property).to_ascii_lowercase()
+    property.to_ascii_lowercase()
 }
 
 /// Preserve the legacy shorthand grammar when parsing a write.
@@ -83,13 +73,14 @@ fn style_map_spelling(property: &str) -> &str {
     } else if property.eq_ignore_ascii_case("-webkit-perspective") {
         "perspective"
     } else {
-        cssom_property_name_for_stylo(property)
+        property
     }
 }
 
 fn may_have_cssom_alias(name: &str) -> bool {
     // The mask family includes distinct legacy grammar and public names.
-    name == "color-adjust" || (name.starts_with("-webkit-") && !name.starts_with("-webkit-mask"))
+    matches!(name, "color-adjust" | "font-stretch")
+        || (name.starts_with("-webkit-") && !name.starts_with("-webkit-mask"))
 }
 
 fn canonical_name(name: String) -> String {
