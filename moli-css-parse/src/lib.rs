@@ -90,6 +90,7 @@ pub use util::{
     parse_computed_style_property, parse_style_map_property, parse_style_property_identifier,
     resolve_style_map_property, style_map_property_name, style_sheet_text_end_position,
     unquote_css_string,
+    style_property_identifier_for_parsing, style_property_name_for_parsing,
 };
 
 pub type CssNativeStylesheet = style::servo_arc::Arc<style::stylesheets::Stylesheet>;
