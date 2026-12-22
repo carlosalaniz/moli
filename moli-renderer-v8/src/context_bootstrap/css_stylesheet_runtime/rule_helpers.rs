@@ -44,6 +44,7 @@ pub(crate) fn rule_nesting_for_parent<'s>(
             rule_type,
             CssRuleType::SupportsCondition
                 | CssRuleType::Mixin
+                | CssRuleType::Private
                 | CssRuleType::ApplyBlock
                 | CssRuleType::ContentsBlock
         ) {
