@@ -53,6 +53,8 @@ pub fn html_element_interface_name(local_name: &str) -> &'static str {
         "map" => "HTMLMapElement",
         "marquee" => "HTMLMarqueeElement",
         "menu" => "HTMLMenuElement",
+        "menuitemcheckbox" => "HTMLMenuItemCheckboxElement",
+        "menuitemradio" => "HTMLMenuItemRadioElement",
         "menulist" => "HTMLMenuListElement",
         "meta" => "HTMLMetaElement",
         "meter" => "HTMLMeterElement",
