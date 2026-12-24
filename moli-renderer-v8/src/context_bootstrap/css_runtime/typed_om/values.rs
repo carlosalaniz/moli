@@ -8,7 +8,7 @@ use moli_webapi_declare::{WebApiInstance, WebApiObjectTemplate};
 use std::rc::Rc;
 use style::moli_declaration_block::SpecifiedInput;
 use style::servo_arc::Arc;
-use style::typed_om::TypedValue;
+use style::typed_om::{TypedValue, expression::NumericNode, sum_value::canonical_unit};
 use style_traits::ToCss;
 
 pub(super) use moli_webapi::css_values::{
@@ -103,10 +103,24 @@ impl<'s> StyleValueFactory<'s> {
         property: &str,
     ) -> Option<v8::Local<'s, v8::Object>> {
         let value = match item {
+            StyleMapValue::Specified(SpecifiedInput::Keyword(value)) => {
+                return Some(keyword_value(scope, value));
+            }
             StyleMapValue::TransformComponent(value) => {
                 return transforms::from_native_component(scope, &value, self);
             }
-            StyleMapValue::Specified(SpecifiedInput::Math(nodes)) => {
+            StyleMapValue::Specified(SpecifiedInput::Math(mut nodes)) => {
+                // Reify each operand in its canonical unit without folding the
+                // expression or changing the declaration used by the cascade.
+                for node in &mut nodes {
+                    if let NumericNode::Unit(unit) = node {
+                        let (name, ratio) = canonical_unit(&unit.unit);
+                        if name != unit.unit {
+                            unit.value *= ratio;
+                            unit.unit = name.to_owned();
+                        }
+                    }
+                }
                 return self.expression(scope, &nodes, true);
             }
             StyleMapValue::Specified(SpecifiedInput::Transform(ops)) => {
