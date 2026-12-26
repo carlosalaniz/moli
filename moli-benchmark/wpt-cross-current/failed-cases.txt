@@ -1384,7 +1384,6 @@ css/css-typed-om/the-stylepropertymap/properties/all.html
 css/css-typed-om/the-stylepropertymap/properties/background-position.html
 css/css-typed-om/the-stylepropertymap/properties/clip-path.html
 css/css-typed-om/the-stylepropertymap/properties/column-height.html
-css/css-typed-om/the-stylepropertymap/properties/column-rule-style.html
 css/css-typed-om/the-stylepropertymap/properties/column-rule-width.html
 css/css-typed-om/the-stylepropertymap/properties/display.html
 css/css-typed-om/the-stylepropertymap/properties/fill-color.html
@@ -1403,10 +1402,7 @@ css/css-typed-om/the-stylepropertymap/properties/pointer-events.html
 css/css-typed-om/the-stylepropertymap/properties/scroll-snap-align.html
 css/css-typed-om/the-stylepropertymap/properties/shape-image-threshold.html
 css/css-typed-om/the-stylepropertymap/properties/speak.html
-css/css-typed-om/the-stylepropertymap/properties/stroke-dasharray.html
-css/css-typed-om/the-stylepropertymap/properties/stroke-dashoffset.html
 css/css-typed-om/the-stylepropertymap/properties/stroke-linejoin.html
-css/css-typed-om/the-stylepropertymap/properties/stroke-width.html
 css/css-typed-om/the-stylepropertymap/properties/stroke.html
 css/css-typed-om/the-stylepropertymap/properties/text-combine-upright.html
 css/css-typed-om/the-stylepropertymap/properties/text-decoration-skip.html

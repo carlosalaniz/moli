@@ -4031,6 +4031,7 @@ css/css-typed-om/the-stylepropertymap/properties/color-interpolation.html
 css/css-typed-om/the-stylepropertymap/properties/color.html
 css/css-typed-om/the-stylepropertymap/properties/column-count.html
 css/css-typed-om/the-stylepropertymap/properties/column-rule-color.html
+css/css-typed-om/the-stylepropertymap/properties/column-rule-style.html
 css/css-typed-om/the-stylepropertymap/properties/column-span.html
 css/css-typed-om/the-stylepropertymap/properties/column-width.html
 css/css-typed-om/the-stylepropertymap/properties/contain.html
@@ -4142,9 +4143,12 @@ css/css-typed-om/the-stylepropertymap/properties/shape-outside.html
 css/css-typed-om/the-stylepropertymap/properties/shape-rendering.html
 css/css-typed-om/the-stylepropertymap/properties/stop-color.html
 css/css-typed-om/the-stylepropertymap/properties/stop-opacity.html
+css/css-typed-om/the-stylepropertymap/properties/stroke-dasharray.html
+css/css-typed-om/the-stylepropertymap/properties/stroke-dashoffset.html
 css/css-typed-om/the-stylepropertymap/properties/stroke-linecap.html
 css/css-typed-om/the-stylepropertymap/properties/stroke-miterlimit.html
 css/css-typed-om/the-stylepropertymap/properties/stroke-opacity.html
+css/css-typed-om/the-stylepropertymap/properties/stroke-width.html
 css/css-typed-om/the-stylepropertymap/properties/tab-size.html
 css/css-typed-om/the-stylepropertymap/properties/table-layout.html
 css/css-typed-om/the-stylepropertymap/properties/text-align-last.html
