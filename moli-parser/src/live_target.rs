@@ -3016,16 +3016,7 @@ impl ParserStreamHtmlTreeSinkTarget {
         handle: &ParseHandle,
         mutation: ParserDomMutation,
     ) -> ParserMutationEffectDelivery {
-        let child = handle.node_id();
-        // An attribute reaction can insert this element before the parser does.
-        // Keep that parent while recording the element on the open stack.
-        let delivery = if self.pending_open_parser_element == Some(child)
-            && self.read_parent_node(child).is_some()
-        {
-            ParserMutationEffectDelivery::none()
-        } else {
-            self.record_parser_dom_mutation(mutation)
-        };
+        let delivery = self.record_parser_dom_mutation(mutation);
         self.note_parser_element_appended(handle);
         delivery
     }
@@ -4153,6 +4144,26 @@ impl ParserStreamHtmlTreeSinkTarget {
         ParseHandle::new(self.create_cdata_section_node(data), None)
     }
 
+    pub(super) fn append_xml(
+        &mut self,
+        parent: NativeNodeId,
+        child: NodeOrText<ParseHandle>,
+    ) -> ParserMutationEffectDelivery {
+        let NodeOrText::AppendNode(handle) = child else {
+            return self.append(parent, child);
+        };
+        // XML appends to the parser's parent even if a customized built-in
+        // constructor has already put the element in another container.
+        self.clear_template_insertion_hints();
+        self.apply_parser_node_insertion(
+            &handle,
+            ParserDomMutation::AppendChild {
+                parent,
+                child: handle.node_id(),
+            },
+        )
+    }
+
     pub(super) fn append(
         &mut self,
         parent_id: NativeNodeId,
@@ -4194,15 +4205,6 @@ impl ParserStreamHtmlTreeSinkTarget {
         if !self.can_insert_at(point) {
             return ParserMutationEffectDelivery::none();
         }
-        let child_id = child.node_id();
-        // Synchronous custom element reactions can insert the element before
-        // the parser does. Keep its assigned parent and track it as open.
-        if self.pending_open_parser_element == Some(child_id)
-            && self.read_parent_node(child_id).is_some()
-        {
-            self.note_parser_element_appended(child);
-            return ParserMutationEffectDelivery::none();
-        }
         self.insert_parser_child_at(point, child)
     }
 
@@ -4224,6 +4226,14 @@ impl ParserStreamHtmlTreeSinkTarget {
         child: &ParseHandle,
     ) -> ParserMutationEffectDelivery {
         let child_id = child.node_id();
+        // HTML skips insertion if a constructor or attribute reaction
+        // already placed the element, but it still parses the children.
+        if self.pending_open_parser_element == Some(child_id)
+            && self.read_parent_node(child_id).is_some()
+        {
+            self.note_parser_element_appended(child);
+            return ParserMutationEffectDelivery::none();
+        }
         if let Some(sanitizer) = &mut self.sanitizer {
             match sanitizer.omitted.get(&child_id) {
                 Some(SanitizerAction::ReplaceWithChildren) => {
