@@ -2,23 +2,79 @@ use super::*;
 use crate::forms::InputType;
 use crate::native::{CustomElementState, DomStringValue, SelectedFile};
 
+fn is_checked_radio(element: &Element) -> bool {
+    element.is_html_input() && element.input_type() == InputType::Radio && element.checked()
+}
+
+#[derive(Default)]
+pub(super) struct TreeMutationSnapshot {
+    pub(super) may_have_id_bindings: bool,
+    internal_controls: Vec<DomHandle>,
+    external_controls: Vec<DomHandle>,
+    pub(super) checked_radios: Vec<(DomHandle, Option<DomHandle>)>,
+    pub(super) options: Vec<(DomHandle, Option<DomHandle>, bool)>,
+}
+
 impl DomHost {
-    // The HTML parser can associate a control with its form-element pointer
-    // even when that form is not an ancestor. That exception survives moves
-    // which keep the control and form in one subtree, but the reset-the-form-
-    // owner algorithm must discard it as soon as a mutation separates them.
-    pub(super) fn parser_form_owner_resets_for_removed_subtrees(
+    // Collect the pre-mutation facts in light-tree order. The splice does
+    // not change parser associations or run script. The same internal
+    // controls can therefore be checked against their new roots afterward.
+    pub(super) fn tree_mutation_snapshot(
         &self,
         roots: &[DomHandle],
+        inserting: bool,
+        mut removal: Option<&mut document::SubtreeRemovalContext>,
+    ) -> TreeMutationSnapshot {
+        // The ordinary traversal below excludes shadow trees. Always keep
+        // the scope-aware scan when a shadow root might contribute IDs.
+        let mut snapshot = TreeMutationSnapshot {
+            may_have_id_bindings: self.has_shadow_roots(),
+            ..Default::default()
+        };
+        let mut forms = Vec::new();
+        for &root in roots {
+            for node in self.dom.light_subtree_nodes(root, true) {
+                let handle = node.id();
+                let Some(element) = node.as_element() else {
+                    continue;
+                };
+                if let Some(context) = removal.as_deref_mut() {
+                    self.record_removal_context(context, handle, element);
+                }
+                if !snapshot.may_have_id_bindings && element.id().is_some() {
+                    snapshot.may_have_id_bindings = true;
+                }
+                if element.is_html_element("form") {
+                    forms.push(handle);
+                }
+                if element.parser_associated_form_owner().is_some() {
+                    snapshot.internal_controls.push(handle);
+                }
+                if inserting {
+                    if element.is_html_option() {
+                        snapshot.options.push((
+                            handle,
+                            self.option_nearest_ancestor_select(handle),
+                            element.selected(),
+                        ));
+                    } else if is_checked_radio(element) {
+                        snapshot
+                            .checked_radios
+                            .push((handle, self.form_control_owner(handle)));
+                    }
+                }
+            }
+        }
+        snapshot.external_controls = self.external_controls_for_removed_forms(roots, &forms);
+        snapshot
+    }
+
+    // A parser-associated form can have controls outside the moved subtree.
+    fn external_controls_for_removed_forms(
+        &self,
+        roots: &[DomHandle],
+        removed_forms: &[DomHandle],
     ) -> Vec<DomHandle> {
-        let removed_forms = roots
-            .iter()
-            .flat_map(|root| {
-                self.collect_matching_elements(*root, true, |handle| {
-                    self.is_html_element_named(handle, "form")
-                })
-            })
-            .collect::<Vec<_>>();
         if removed_forms.is_empty() {
             return Vec::new();
         }
@@ -43,15 +99,12 @@ impl DomHost {
 
     pub(super) fn reset_parser_form_owners_after_subtree_removal(
         &mut self,
-        removed_root: DomHandle,
-        controls_outside_removed_subtree: &[DomHandle],
+        snapshot: &TreeMutationSnapshot,
     ) {
-        let controls_in_removed_subtree =
-            self.parser_associated_form_controls_in_subtrees(&[removed_root]);
-        for &control in controls_outside_removed_subtree {
+        for &control in &snapshot.external_controls {
             self.clear_parser_associated_form_owner(control);
         }
-        for control in controls_in_removed_subtree {
+        for &control in &snapshot.internal_controls {
             let Some(owner) = self.parser_associated_form_owner(control) else {
                 continue;
             };
@@ -65,13 +118,13 @@ impl DomHost {
         &mut self,
         inserted_roots: &[DomHandle],
         had_implicit_removal: bool,
-        controls_outside_inserted_subtrees: &[DomHandle],
+        snapshot: &TreeMutationSnapshot,
     ) {
-        for &control in controls_outside_inserted_subtrees {
+        for &control in &snapshot.external_controls {
             self.clear_parser_associated_form_owner(control);
         }
 
-        for control in self.parser_associated_form_controls_in_subtrees(inserted_roots) {
+        for &control in &snapshot.internal_controls {
             let Some(owner) = self.parser_associated_form_owner(control) else {
                 continue;
             };
@@ -100,17 +153,6 @@ impl DomHost {
             return;
         }
         self.clear_parser_associated_form_owner(handle);
-    }
-
-    fn parser_associated_form_controls_in_subtrees(&self, roots: &[DomHandle]) -> Vec<DomHandle> {
-        roots
-            .iter()
-            .flat_map(|root| {
-                self.collect_matching_elements(*root, true, |handle| {
-                    self.parser_associated_form_owner(handle).is_some()
-                })
-            })
-            .collect()
     }
 
     fn parser_associated_form_owner(&self, handle: DomHandle) -> Option<DomHandle> {
@@ -879,13 +921,7 @@ impl DomHost {
     }
 
     fn is_checked_radio(&self, handle: DomHandle) -> bool {
-        self.node(handle)
-            .and_then(Node::as_element)
-            .is_some_and(|element| {
-                element.is_html_input()
-                    && element.input_type() == InputType::Radio
-                    && element.checked()
-            })
+        self.element(handle).is_some_and(is_checked_radio)
     }
 
     pub(super) fn checked_radio_form_owner_snapshot(
@@ -894,21 +930,6 @@ impl DomHost {
     ) -> Option<(DomHandle, Option<DomHandle>)> {
         self.is_checked_radio(handle)
             .then(|| (handle, self.form_control_owner(handle)))
-    }
-
-    pub(super) fn checked_radio_form_owner_snapshots_in_subtrees(
-        &self,
-        roots: &[DomHandle],
-    ) -> Vec<(DomHandle, Option<DomHandle>)> {
-        roots
-            .iter()
-            .flat_map(|root| {
-                self.collect_matching_elements(*root, true, |candidate| {
-                    self.is_checked_radio(candidate)
-                })
-            })
-            .map(|radio| (radio, self.form_control_owner(radio)))
-            .collect()
     }
 
     pub(super) fn normalize_checked_radio_groups_after_form_owner_changes(

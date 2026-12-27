@@ -91,11 +91,22 @@ impl DomHost {
         child: DomHandle,
         is_atomic_move: bool,
     ) -> DomMutationEffects {
+        crate::native::oilpan::edit(self.dom.edit_owner(), || {
+            self.apply_remove_effects(parent, child, is_atomic_move)
+        })
+    }
+
+    fn apply_remove_effects(
+        &mut self,
+        parent: DomHandle,
+        child: DomHandle,
+        is_atomic_move: bool,
+    ) -> DomMutationEffects {
         let owner_document = self.owner_document_handle(parent);
         let records_enabled = self.mutation_records_enabled();
         let removed_tree_was_connected = self.is_connected(child);
-        let parser_form_owner_resets = self.parser_form_owner_resets_for_removed_subtrees(&[child]);
-        let removal_context = self.subtree_removal_context(child);
+        let mut removal_context = document::SubtreeRemovalContext::default();
+        let snapshot = self.tree_mutation_snapshot(&[child], false, Some(&mut removal_context));
         let removed_shadow_slot_assignment_snapshots = self
             .slot_assignment_snapshots_for_removed_shadow_tree_slots(&removal_context.shadow_slots);
         // Only compute the prior slot name when the parent actually has a
@@ -112,8 +123,8 @@ impl DomHost {
                 self.slot_assignment_snapshots_for_host_child_names(parent, child, &[slot_name])
             })
             .unwrap_or_default();
-        let previous_sibling = self.node(child).and_then(Node::prev_sibling);
-        let next_sibling = self.node(child).and_then(Node::next_sibling);
+        let previous_sibling = self.previous_sibling(child);
+        let next_sibling = self.next_sibling(child);
         let focus_before_remove =
             self.focus_before_tree_change(parent, std::slice::from_ref(&child));
         let candidate_changes = if is_atomic_move {
@@ -126,7 +137,7 @@ impl DomHost {
         if let Some(candidate_changes) = candidate_changes {
             self.invalidate_shadow_slot_name_index_for_tree_parent(parent);
             self.prune_disconnected_hovered_elements();
-            self.reset_parser_form_owners_after_subtree_removal(child, &parser_form_owner_resets);
+            self.reset_parser_form_owners_after_subtree_removal(&snapshot);
             let mut effects = DomMutationEffects::changed();
             effects.extend_stylesheet_candidate_changes(candidate_changes);
             self.clear_popover_open_states(
@@ -142,7 +153,9 @@ impl DomHost {
                     ),
                 );
             }
-            self.record_svg_id_subtree_change(parent, &[child]);
+            if snapshot.may_have_id_bindings {
+                self.record_svg_id_subtree_change(parent, &[child]);
+            }
             self.record_mutation(MutationScope::QueryState, [parent]);
             if let Some(document) = owner_document {
                 self.update_document_target_from_url(document);
@@ -289,6 +302,18 @@ impl DomHost {
         reference_child: Option<DomHandle>,
         is_atomic_move: bool,
     ) -> DomMutationEffects {
+        crate::native::oilpan::edit(self.dom.edit_owner(), || {
+            self.apply_insert_before_effects(parent, child, reference_child, is_atomic_move)
+        })
+    }
+
+    fn apply_insert_before_effects(
+        &mut self,
+        parent: DomHandle,
+        child: DomHandle,
+        reference_child: Option<DomHandle>,
+        is_atomic_move: bool,
+    ) -> DomMutationEffects {
         let reference_child = if reference_child == Some(child) {
             self.node(child).and_then(Node::next_sibling)
         } else {
@@ -296,71 +321,69 @@ impl DomHost {
         };
         let old_owner_document = self.owner_document_handle(child);
         let records_enabled = self.mutation_records_enabled();
-        let inserted_fragment_children = self
-            .node(child)
+        let node = self.node(child);
+        let inserted_fragment_children = node
             .filter(|node| node.is_document_fragment())
             .map(|_| self.child_handles(child).collect::<Vec<_>>())
             .unwrap_or_default();
+        let is_single = inserted_fragment_children.is_empty();
         let single_child_was_connected_before_insert =
-            inserted_fragment_children.is_empty() && self.is_connected(child);
-        let implicit_removal_slot_state = inserted_fragment_children
-            .is_empty()
-            .then(|| {
-                self.node(child)
-                    .and_then(Node::parent_node)
-                    .filter(|old_parent| *old_parent != parent || reference_child != Some(child))
-                    .map(|old_parent| {
-                        let prior_slot_name = if self.shadow_root_handle(old_parent).is_some() {
-                            Some(self.slot_name_for_node(child))
-                        } else {
-                            None
-                        };
-                        let slot_assignment_snapshots = prior_slot_name
-                            .as_deref()
-                            .map(|slot_name| {
-                                self.slot_assignment_snapshots_for_host_child_names(
-                                    old_parent,
-                                    child,
-                                    &[slot_name],
-                                )
-                            })
-                            .unwrap_or_default();
-                        let removal_context = self.subtree_removal_context(child);
-                        let removed_shadow_slot_assignment_snapshots = self
-                            .slot_assignment_snapshots_for_removed_shadow_tree_slots(
-                                &removal_context.shadow_slots,
-                            );
-                        (
-                            old_parent,
-                            slot_assignment_snapshots,
-                            removal_context,
-                            removed_shadow_slot_assignment_snapshots,
-                        )
-                    })
-            })
-            .flatten();
+            is_single && node.is_some_and(Node::is_connected);
+        let old_parent = node
+            .filter(|_| is_single)
+            .and_then(Node::parent_node)
+            .filter(|old_parent| *old_parent != parent || reference_child != Some(child));
+        let inserted_roots = if is_single {
+            std::slice::from_ref(&child)
+        } else {
+            inserted_fragment_children.as_slice()
+        };
+        let mut context = document::SubtreeRemovalContext::default();
+        let snapshot =
+            self.tree_mutation_snapshot(inserted_roots, true, old_parent.map(|_| &mut context));
+        let implicit_removal_slot_state = old_parent.map(|old_parent| {
+            let prior_slot_name = if self.shadow_root_handle(old_parent).is_some() {
+                Some(self.slot_name_for_node(child))
+            } else {
+                None
+            };
+            let slot_assignment_snapshots = prior_slot_name
+                .as_deref()
+                .map(|slot_name| {
+                    self.slot_assignment_snapshots_for_host_child_names(
+                        old_parent,
+                        child,
+                        &[slot_name],
+                    )
+                })
+                .unwrap_or_default();
+            let removal_context = context;
+            let removed_shadow_slot_assignment_snapshots = self
+                .slot_assignment_snapshots_for_removed_shadow_tree_slots(
+                    &removal_context.shadow_slots,
+                );
+            (
+                old_parent,
+                slot_assignment_snapshots,
+                removal_context,
+                removed_shadow_slot_assignment_snapshots,
+            )
+        });
         let removal_record = if inserted_fragment_children.is_empty() {
-            self.node(child)
-                .and_then(Node::parent_node)
-                .filter(|old_parent| *old_parent != parent || reference_child != Some(child))
-                .map(|old_parent| {
-                    let previous_sibling = self.node(child).and_then(Node::prev_sibling);
-                    let next_sibling = self.node(child).and_then(Node::next_sibling);
-                    (old_parent, vec![child], previous_sibling, next_sibling)
+            implicit_removal_slot_state
+                .as_ref()
+                .map(|(old_parent, ..)| {
+                    let node = self.node(child).expect("child with an old parent");
+                    (
+                        *old_parent,
+                        std::slice::from_ref(&child),
+                        node.prev_sibling(),
+                        node.next_sibling(),
+                    )
                 })
         } else {
-            let previous_sibling = inserted_fragment_children
-                .first()
-                .and_then(|handle| self.node(*handle).and_then(Node::prev_sibling));
-            let next_sibling = inserted_fragment_children
-                .last()
-                .and_then(|handle| self.node(*handle).and_then(Node::next_sibling));
-            Some((
-                child,
-                inserted_fragment_children.clone(),
-                previous_sibling,
-                next_sibling,
-            ))
+            // The fragment loses all of its children.
+            Some((child, inserted_fragment_children.as_slice(), None, None))
         };
         let insertion_slot_assignment_snapshots = if self.shadow_root_handle(parent).is_none() {
             Vec::new()
@@ -379,22 +402,11 @@ impl DomHost {
             }
             snapshots
         };
-        let inserted_roots = if inserted_fragment_children.is_empty() {
-            vec![child]
-        } else {
-            inserted_fragment_children.clone()
-        };
         let had_implicit_removal = removal_record.is_some();
-        let parser_form_owner_resets =
-            self.parser_form_owner_resets_for_removed_subtrees(&inserted_roots);
-        let checked_radio_form_owners_before_insert =
-            self.checked_radio_form_owner_snapshots_in_subtrees(&inserted_roots);
-        let inserted_option_owner_snapshots =
-            self.option_owner_snapshots_in_subtrees(&inserted_roots);
         let inserted_shadow_slot_assignment_snapshots =
-            self.slot_assignment_snapshots_for_inserted_shadow_tree_slots(parent, &inserted_roots);
+            self.slot_assignment_snapshots_for_inserted_shadow_tree_slots(parent, inserted_roots);
         let previous_shadow_root = self.containing_shadow_root(child);
-        let focus_before_insert = self.focus_before_tree_change(parent, &inserted_roots);
+        let focus_before_insert = self.focus_before_tree_change(parent, inserted_roots);
         let candidate_changes = if is_atomic_move {
             self.dom
                 .insert_before_preserving_state_with_stylesheet_candidate_changes(
@@ -428,19 +440,12 @@ impl DomHost {
             }
             self.invalidate_shadow_slot_name_index_for_tree_parent(parent);
             self.reset_parser_form_owners_after_subtree_insertion(
-                &inserted_roots,
+                inserted_roots,
                 had_implicit_removal,
-                &parser_form_owner_resets,
+                &snapshot,
             );
-            self.normalize_selected_options_after_owner_select_changes(
-                &inserted_option_owner_snapshots,
-            );
-            self.normalize_checked_radio_groups_after_form_owner_changes(
-                &checked_radio_form_owners_before_insert,
-            );
-            self.normalize_checked_radio_groups_after_form_owner_changes(
-                &checked_radio_form_owners_before_insert,
-            );
+            self.normalize_selected_options_after_owner_select_changes(&snapshot.options);
+            self.normalize_checked_radio_groups_after_form_owner_changes(&snapshot.checked_radios);
             let new_owner_document = self.owner_document_handle(parent);
             let removed_connected_shadow_tree = single_child_was_connected_before_insert
                 && implicit_removal_slot_state
@@ -454,18 +459,20 @@ impl DomHost {
             };
             let mut shadow_stylesheet_owner_changes = Vec::new();
             let inserted_shadow_hosts =
-                self.record_inserted_subtree_candidates_in_subtrees(&inserted_roots);
+                self.record_inserted_subtree_candidates_in_subtrees(inserted_roots);
             shadow_stylesheet_owner_changes.extend(
                 self.sync_shadow_tree_scopes_for_inserted_subtrees(
-                    &inserted_roots,
+                    inserted_roots,
                     &inserted_shadow_hosts,
                     departed_connected_shadow_tree_document,
                 ),
             );
             let previous_parent = removal_record.as_ref().map(|(parent, ..)| *parent);
-            self.record_svg_id_subtree_change(parent, &inserted_roots);
-            if let Some((old_parent, removed, ..)) = &removal_record {
-                self.record_svg_id_subtree_change(*old_parent, removed);
+            if snapshot.may_have_id_bindings {
+                self.record_svg_id_subtree_change(parent, inserted_roots);
+                if let Some((old_parent, removed, ..)) = &removal_record {
+                    self.record_svg_id_subtree_change(*old_parent, removed);
+                }
             }
             if removal_record
                 .as_ref()
@@ -488,7 +495,7 @@ impl DomHost {
                 );
                 // Insertion can change inherited inputs even when the inserted
                 // node's nearest principal box stays the same.
-                for &root in &inserted_roots {
+                for &root in inserted_roots {
                     self.note_tracked_layout_subtree(root);
                 }
             }
@@ -524,7 +531,7 @@ impl DomHost {
                     effects.mark_child_list_mutation(
                         old_parent,
                         &[],
-                        &removed_nodes,
+                        removed_nodes,
                         previous_sibling,
                         next_sibling,
                     );
@@ -532,7 +539,7 @@ impl DomHost {
                     effects.mark_style_child_list_mutation(
                         old_parent,
                         &[],
-                        &removed_nodes,
+                        removed_nodes,
                         previous_sibling,
                         next_sibling,
                     );
@@ -561,8 +568,8 @@ impl DomHost {
                 );
             }
             if inserted_fragment_children.is_empty() {
-                let previous_sibling = self.node(child).and_then(Node::prev_sibling);
-                let next_sibling = self.node(child).and_then(Node::next_sibling);
+                let previous_sibling = self.previous_sibling(child);
+                let next_sibling = self.next_sibling(child);
                 if records_enabled {
                     effects.mark_child_list_mutation(
                         parent,
@@ -617,37 +624,12 @@ impl DomHost {
             self.record_slot_fallback_child_change(&mut effects, parent);
             self.record_slot_changes_for_inserted_shadow_tree_slots_in_subtrees(
                 &mut effects,
-                &inserted_roots,
+                inserted_roots,
             );
             self.finish_focus_tree_change(focus_before_insert, is_atomic_move, &mut effects);
             return effects;
         }
         DomMutationEffects::default()
-    }
-
-    fn option_owner_snapshots_in_subtrees(
-        &self,
-        roots: &[DomHandle],
-    ) -> Vec<(DomHandle, Option<DomHandle>, bool)> {
-        roots
-            .iter()
-            .flat_map(|root| {
-                self.collect_matching_elements(*root, true, |handle| {
-                    self.is_html_element_named(handle, "option")
-                })
-            })
-            .map(|option| {
-                let selected = self
-                    .node(option)
-                    .and_then(Node::as_element)
-                    .is_some_and(Element::selected);
-                (
-                    option,
-                    self.option_nearest_ancestor_select(option),
-                    selected,
-                )
-            })
-            .collect()
     }
 
     fn normalize_selected_options_after_owner_select_changes(
