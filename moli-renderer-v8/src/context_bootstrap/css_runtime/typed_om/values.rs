@@ -110,12 +110,12 @@ impl<'s> StyleValueFactory<'s> {
                 return transforms::from_native_component(scope, &value, self);
             }
             StyleMapValue::Specified(SpecifiedInput::Math(mut nodes)) => {
-                // Reify each operand in its canonical unit without folding the
-                // expression or changing the declaration used by the cascade.
+                // Keep the original angle operands in the declared expression.
+                // Computed style and explicit conversions resolve them to degrees.
                 for node in &mut nodes {
                     if let NumericNode::Unit(unit) = node {
                         let (name, ratio) = canonical_unit(&unit.unit);
-                        if name != unit.unit {
+                        if name != "deg" && name != unit.unit {
                             unit.value *= ratio;
                             unit.unit = name.to_owned();
                         }
