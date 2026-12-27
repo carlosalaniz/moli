@@ -202,8 +202,8 @@ async def main():
     parser.add_argument(
         "--groups",
         nargs="+",
-        choices=("field", "parser", "query", "access", "index"),
-        default=["field", "parser", "query", "access", "index"],
+        choices=("field", "parser", "query", "access", "shape", "index"),
+        default=["field", "parser", "query", "access", "shape", "index"],
     )
     parser.add_argument("--cases", nargs="+")
     parser.add_argument("--out", type=Path, required=True)
