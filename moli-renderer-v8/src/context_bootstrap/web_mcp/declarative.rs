@@ -20,6 +20,31 @@ pub(crate) fn note_mutation(
     dom: &DomHost,
     effects: &DomMutationEffects,
 ) {
+    // The name index covers every tree, including closed shadow trees.
+    // A last removed form can still have a registration to retire.
+    let registrations = host
+        .native_bridge()
+        .web_mcp
+        .documents
+        .values()
+        .any(|entry| {
+            entry
+                .tools
+                .values()
+                .any(|tool| matches!(tool.executor, ToolExecutor::Form { .. }))
+        });
+    if !registrations {
+        let style = effects.style();
+        let touches_form = !style.child_list_mutations().is_empty()
+            || !style.character_data_mutations().is_empty()
+            || style
+                .attribute_mutations()
+                .iter()
+                .any(|attr| attr.namespace().is_none() && schema_attribute(attr.local_name()));
+        if !touches_form || !dom.has_html_element_candidates("form") {
+            return;
+        }
+    }
     let mut candidates = HashMap::new();
     let mut affected = HashMap::new();
     let mut mark = |target: Option<NodeRef<'_>>, kind| {
@@ -42,18 +67,19 @@ pub(crate) fn note_mutation(
         if attribute.namespace().is_some() || !schema_attribute(attribute.local_name()) {
             continue;
         }
-        let target = attribute.target();
+        let target = dom.dom().node_ref(attribute.target());
         let scope = if matches!(attribute.local_name(), "id" | "form" | "for") {
             FormMutationScope::Associations
-        } else if dom.is_html_element_named(target, "fieldset") {
+        } else if target.is_some_and(|node| node.value().is_html_element_named("fieldset")) {
             FormMutationScope::Subtree
         } else {
             FormMutationScope::Target
         };
-        mark(dom.dom().node_ref(target), scope);
+        mark(target, scope);
     }
     for mutation in effects.style().child_list_mutations() {
-        let scope = if dom.is_html_element_named(mutation.target(), "fieldset")
+        let container = dom.dom().node_ref(mutation.target());
+        let scope = if container.is_some_and(|node| node.value().is_html_element_named("fieldset"))
             && mutation
                 .added_nodes()
                 .iter()
@@ -64,7 +90,6 @@ pub(crate) fn note_mutation(
         } else {
             FormMutationScope::Target
         };
-        let container = dom.dom().node_ref(mutation.target());
         mark(container, scope);
         for node in dom.dom().root_refs(mutation.added_nodes()) {
             mark(Some(node), FormMutationScope::Subtree);
