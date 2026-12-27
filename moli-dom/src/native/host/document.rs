@@ -1866,18 +1866,18 @@ impl DomHost {
         let mut shadow_hosts = Vec::new();
         // Preserve the existing order (last child first, then template
         // contents). Keep one pending record inline for short chains.
-        let mut roots = roots.iter().map(|&root| (root, true));
+        let mut roots = self.dom.root_refs(roots).map(|root| (root, true));
+        let has_shadows = self.has_shadow_roots();
         let mut stack = Vec::new();
         let mut next = None;
-        while let Some((handle, record_candidates)) =
+        while let Some((cursor, record_candidates)) =
             next.take().or_else(|| stack.pop()).or_else(|| roots.next())
         {
-            let Some(node) = self.node(handle) else {
-                continue;
-            };
+            let node = cursor.value();
             if !node.can_have_children() {
                 continue;
             }
+            let handle = cursor.id();
             if let Some(element) = node.as_element() {
                 if record_candidates {
                     if record_query_candidates {
@@ -1890,21 +1890,22 @@ impl DomHost {
                         element.namespace(),
                     );
                 }
-                if self.shadow_root_handle(handle).is_some() {
+                if has_shadows && self.shadow_root_handle(handle).is_some() {
                     shadow_hosts.push(handle);
                 }
                 if element.template_contents().is_some()
                     && let Some(contents) = self.dom.template_contents_fragment(handle)
                 {
-                    next = Some((contents, false));
+                    next = self
+                        .dom
+                        .node_ref(contents)
+                        .map(|contents| (contents, false));
                 }
             }
-            let mut child = node.first_child();
-            while let Some(handle) = child {
-                if let Some(pending) = next.replace((handle, record_candidates)) {
+            for child in cursor.children() {
+                if let Some(pending) = next.replace((child, record_candidates)) {
                     stack.push(pending);
                 }
-                child = self.next_sibling(handle);
             }
         }
         shadow_hosts
