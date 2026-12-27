@@ -40,7 +40,7 @@ GROUPS = (
 
 
 @asynccontextmanager
-async def page(binary, chrome):
+async def page(binary, chrome, *, logs=None):
     flags = () if chrome else ("--lazy", "--timeout", "60")
     handle = start_target_serve(
         "chrome-cdp" if chrome else "moli", binary, 30, extra_args=flags
@@ -82,6 +82,8 @@ async def page(binary, chrome):
             await client.websocket.close()
     finally:
         stop_target_serve(handle)
+        if logs is not None:
+            logs.extend(handle.logs)
 
 
 def source(group):
