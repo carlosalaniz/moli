@@ -532,6 +532,17 @@ impl NativeDom {
         connected: bool,
         in_document_tree: bool,
     ) -> NativeNodeId {
+        let mut flags = NodeFlags::new(in_document_tree);
+        flags.set_connected(connected);
+        self.insert_node(data, owner_document, flags)
+    }
+
+    fn insert_node(
+        &mut self,
+        data: NodeData,
+        owner_document: Option<NativeNodeId>,
+        flags: NodeFlags,
+    ) -> NativeNodeId {
         let node_id = NativeNodeId::new(self.nodes.len());
         if data
             .as_document_fragment()
@@ -540,8 +551,6 @@ impl NativeDom {
         {
             self.may_have_fragment_hosts = true;
         }
-        let mut flags = NodeFlags::new(in_document_tree);
-        flags.set_connected(connected);
         self.nodes
             .push(Node::new(node_id, None, owner_document, flags, data));
         node_id
@@ -580,13 +589,19 @@ impl NativeDom {
         document_handle: NativeNodeId,
         element: Element,
     ) -> NativeNodeId {
+        self.allocate_element_with_provenance(document_handle, element, false)
+    }
+
+    fn allocate_element_with_provenance(
+        &mut self,
+        document_handle: NativeNodeId,
+        element: Element,
+        parser_created: bool,
+    ) -> NativeNodeId {
         let is_template = element.is_html_element("template");
-        let handle = self.create_node(
-            NodeData::Element(element),
-            Some(document_handle),
-            false,
-            false,
-        );
+        let mut flags = NodeFlags::new(false);
+        flags.set_parser_created(parser_created);
+        let handle = self.insert_node(NodeData::Element(element), Some(document_handle), flags);
         if is_template {
             let fragment =
                 self.create_template_contents_fragment_for_document(document_handle, Some(handle));

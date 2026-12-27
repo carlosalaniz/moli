@@ -45,9 +45,12 @@ impl ParserConstruction {
         name: html5ever::QualName,
     ) -> NativeNodeId {
         assert_eq!(self.state.get(), ConstructionState::Parsing);
-        let node =
-            host.allocate_element_for_document(document, super::Element::parser_token(name), true);
-        if host.begin_parsing_children(node) {
+        // Initialize the parser-owned state on the fresh value. Publishing the
+        // node to the live heap shouldn't require looking it up again by ID.
+        let mut element = super::Element::parser_token(name);
+        let needs_completion = element.begin_parsing_children();
+        let node = host.allocate_element_for_document(document, element, true);
+        if needs_completion {
             assert!(self.pending.borrow_mut().insert(node));
         }
         node
