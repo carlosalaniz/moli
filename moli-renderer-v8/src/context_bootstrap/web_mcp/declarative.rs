@@ -8,7 +8,7 @@ use crate::document_runtime::DomHandle;
 use crate::native_bridge::PageScriptHost;
 use crate::util::context_host_ptr_from_global_bridge;
 
-use crate::dom::native::{DomHost, DomMutationEffects, Node};
+use crate::dom::native::{DomHost, DomMutationEffects, Node, NodeRef};
 use std::collections::{HashMap, HashSet};
 
 pub(super) mod invocation;
@@ -22,8 +22,10 @@ pub(crate) fn note_mutation(
 ) {
     let mut candidates = HashMap::new();
     let mut affected = HashMap::new();
-    let mut mark = |target, kind| {
-        collect_affected_forms(dom, &mut candidates, &mut affected, target, kind);
+    let mut mark = |target: Option<NodeRef<'_>>, kind| {
+        if let Some(node) = target {
+            collect_affected_forms(dom, &mut candidates, &mut affected, node, kind);
+        }
     };
     let removed_roots = effects
         .style()
@@ -48,7 +50,7 @@ pub(crate) fn note_mutation(
         } else {
             FormMutationScope::Target
         };
-        mark(target, scope);
+        mark(dom.dom().node_ref(target), scope);
     }
     for mutation in effects.style().child_list_mutations() {
         let scope = if dom.is_html_element_named(mutation.target(), "fieldset")
@@ -62,22 +64,26 @@ pub(crate) fn note_mutation(
         } else {
             FormMutationScope::Target
         };
-        mark(mutation.target(), scope);
-        for node in mutation.added_nodes() {
-            mark(*node, FormMutationScope::Subtree);
+        let container = dom.dom().node_ref(mutation.target());
+        mark(container, scope);
+        for node in dom.dom().root_refs(mutation.added_nodes()) {
+            mark(Some(node), FormMutationScope::Subtree);
         }
-        for node in mutation.removed_nodes() {
+        for &id in mutation.removed_nodes() {
+            let node = dom.dom().node_ref(id);
             // Adoption has already changed the removed subtree's owner. Its
             // former container still identifies the document whose external
             // control associations must be refreshed.
-            if dom.owner_document_handle(*node) != dom.owner_document_handle(mutation.target()) {
-                mark(mutation.target(), FormMutationScope::Associations);
+            if node.and_then(NodeRef::node_document).map(NodeRef::id)
+                != container.and_then(NodeRef::node_document).map(NodeRef::id)
+            {
+                mark(container, FormMutationScope::Associations);
             }
-            mark(*node, FormMutationScope::RemovedSubtree);
+            mark(node, FormMutationScope::RemovedSubtree);
         }
     }
     for target in effects.style().character_data_mutations() {
-        mark(*target, FormMutationScope::Target);
+        mark(dom.dom().node_ref(*target), FormMutationScope::Target);
     }
     let invalid = host
         .native_bridge()
@@ -164,13 +170,14 @@ fn collect_affected_forms(
     dom: &DomHost,
     candidates: &mut HashMap<DomHandle, Vec<DomHandle>>,
     affected: &mut HashMap<DomHandle, HashSet<DomHandle>>,
-    target: DomHandle,
+    node: NodeRef<'_>,
     scope: FormMutationScope,
 ) {
-    if !dom.is_connected(target) && !matches!(scope, FormMutationScope::RemovedSubtree) {
+    if !node.value().is_connected() && !matches!(scope, FormMutationScope::RemovedSubtree) {
         return;
     }
-    let Some(document) = dom.owner_document_handle(target) else {
+    let target = node.id();
+    let Some(document) = node.node_document().map(NodeRef::id) else {
         return;
     };
     // Discovery is independent of successful registration: name-conflicting
