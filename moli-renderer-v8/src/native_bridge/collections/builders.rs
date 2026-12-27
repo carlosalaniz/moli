@@ -318,20 +318,28 @@ pub(crate) fn build_static_handle_node_list_wrapper<'s>(
         .new_instance(scope)
         .expect("failed to instantiate handle-backed static NodeList wrapper");
     let length = handles.map_or(0, |nodes| nodes.len());
+    let host = unsafe { &mut *runtime_ptr };
+    let traced = handles.is_some_and(|nodes| {
+        !nodes.is_empty()
+            && Some(scope.get_current_context()) == host.page_default_context(scope)
+            && host
+                .native_bridge()
+                .identity
+                .bind_static_list(scope, wrapper, nodes)
+    });
     let payload = match handles.filter(|nodes| !nodes.is_empty()) {
         None => 0,
         Some(nodes) if length == 1 => {
-            unsafe { &mut *runtime_ptr }
-                .native_bridge_mut()
-                .identity
-                .register_singleton_list(scope, wrapper, nodes[0]);
+            if !traced {
+                host.native_bridge_mut()
+                    .identity
+                    .register_singleton_list(scope, wrapper, nodes[0]);
+            }
             nodes[0].index_u32()
         }
         Some(nodes) => {
-            let store = unsafe { &mut *runtime_ptr }
-                .native_bridge_mut()
-                .static_handle_collection_store();
-            let id = store.borrow_mut().register(nodes.clone());
+            let store = host.native_bridge().static_handle_collection_store();
+            let id = store.borrow_mut().register(nodes.clone(), traced);
             crate::v8_finalizer::track_context_owned_v8_finalizer(scope, wrapper, move || {
                 store.borrow_mut().remove(id);
             });
@@ -380,33 +388,26 @@ pub(in crate::native_bridge) fn build_live_collection_wrapper<'s>(
     {
         return wrapper;
     }
-    let wrapper = new_live_collection_wrapper(scope, runtime_ptr, descriptor.clone());
-    unsafe { &mut *runtime_ptr }
-        .native_bridge_mut()
-        .cache_live_collection_wrapper(scope, descriptor, wrapper);
-    wrapper
+    instantiate_live_collection_wrapper(scope, runtime_ptr, descriptor, true)
 }
 
-/// Collection getters can return a fresh JS object for a shared native query.
-/// The form's own named properties still use the realm cache above.
+/// Fresh named results still keep their owner alive. The owner does not
+/// retain an unbounded list of results for which identity is not promised.
 pub(super) fn new_live_collection_wrapper<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     runtime_ptr: *mut PageScriptHost,
     descriptor: LiveCollectionDescriptor,
 ) -> v8::Local<'s, v8::Object> {
-    let kind = descriptor.collection_kind;
-    let collection_id = unsafe { &mut *runtime_ptr }
-        .native_bridge_mut()
-        .register_live_collection(descriptor);
-    instantiate_live_collection_wrapper(scope, runtime_ptr, collection_id, kind)
+    instantiate_live_collection_wrapper(scope, runtime_ptr, descriptor, false)
 }
 
 fn instantiate_live_collection_wrapper<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     runtime_ptr: *mut PageScriptHost,
-    collection_id: u32,
-    collection_kind: CollectionKind,
+    descriptor: LiveCollectionDescriptor,
+    cached: bool,
 ) -> v8::Local<'s, v8::Object> {
+    let collection_kind = descriptor.collection_kind;
     let wrapper = if collection_kind == CollectionKind::HtmlAllCollection {
         // Only document.all is callable and has [[IsHTMLDDA]]. Keep these flags
         // off the template shared by ordinary live collections.
@@ -421,6 +422,11 @@ fn instantiate_live_collection_wrapper<'s>(
             .new_instance(scope)
     }
     .expect("failed to instantiate live collection wrapper");
+    let host = unsafe { &mut *runtime_ptr };
+    let main_realm = Some(scope.get_current_context()) == host.page_default_context(scope);
+    let collection_id = host
+        .native_bridge_mut()
+        .register_live_collection(scope, descriptor, wrapper, cached, main_realm);
     let runtime_external = v8::External::new(scope, runtime_ptr as *mut c_void);
     assert!(
         wrapper.set_internal_field(0, runtime_external.into()),

@@ -1553,25 +1553,35 @@ impl PageScriptHost {
     }
 
     pub(crate) fn text_content_utf16_units(&self, handle: DomHandle) -> Vec<u16> {
-        if let Some(units) = self.character_data_utf16_units(handle) {
-            return units;
+        self.dom_host()
+            .dom()
+            .node_ref(handle)
+            .map(|node| self.text_content_from_node(node))
+            .unwrap_or_default()
+    }
+
+    pub(in crate::native_bridge) fn text_content_from_node(
+        &self,
+        root: moli_dom::native::NodeRef<'_>,
+    ) -> Vec<u16> {
+        if let Some(units) = self.character_data_utf16_overrides.get(&root.id()) {
+            return units.as_slice().to_vec();
         }
-        let host = self.dom_host();
-        let mut stack = host.child_handles_reversed(handle).collect::<Vec<_>>();
+        if let Some(text) = root.value().data_value() {
+            return utf16_units(text);
+        }
         let mut units = Vec::new();
-        while let Some(child) = stack.pop() {
-            let Some(node) = host.node(child) else {
-                continue;
-            };
-            match node.node_type() {
-                moli_dom::native::NodeType::Text | moli_dom::native::NodeType::CDataSection => {
-                    units.extend(self.character_data_utf16_units(child).unwrap_or_default());
+        for child in root.descendants() {
+            let node = child.value();
+            if matches!(
+                node.node_type(),
+                moli_dom::native::NodeType::Text | moli_dom::native::NodeType::CDataSection
+            ) {
+                if let Some(raw) = self.character_data_utf16_overrides.get(&child.id()) {
+                    units.extend_from_slice(raw.as_slice());
+                } else if let Some(text) = node.data_value() {
+                    units.extend(text.encode_utf16());
                 }
-                moli_dom::native::NodeType::Element
-                | moli_dom::native::NodeType::DocumentFragment => {
-                    stack.extend(host.child_handles_reversed(child));
-                }
-                _ => {}
             }
         }
         units
