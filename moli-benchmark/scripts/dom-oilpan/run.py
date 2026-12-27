@@ -25,6 +25,18 @@ from moli_benchmark.raw_cdp import connect_raw_cdp
 from moli_benchmark.target_serve import start_target_serve, stop_target_serve
 
 HERE = Path(__file__).resolve().parent
+GROUPS = (
+    "field",
+    "parser",
+    "query",
+    "access",
+    "shape",
+    "index",
+    "wrappers",
+    "strings",
+    "events",
+    "transfer",
+)
 
 
 @asynccontextmanager
@@ -202,8 +214,8 @@ async def main():
     parser.add_argument(
         "--groups",
         nargs="+",
-        choices=("field", "parser", "query", "access", "shape", "index"),
-        default=["field", "parser", "query", "access", "shape", "index"],
+        choices=GROUPS,
+        default=GROUPS,
     )
     parser.add_argument("--cases", nargs="+")
     parser.add_argument("--out", type=Path, required=True)
