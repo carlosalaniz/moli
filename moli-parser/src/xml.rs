@@ -11,6 +11,7 @@ use xml5ever::{
     driver::{XmlParseOpts, parse_document as parse_xml_document},
     interface::{ElementFlags as XmlElementFlags, QuirksMode as XmlQuirksMode},
     tendril::{StrTendril as XmlStrTendril, TendrilSink as XmlTendrilSink},
+    tokenizer::XmlTokenizerOpts,
     tree_builder::{NodeOrText as XmlNodeOrText, TreeSink as XmlTreeSinkBase, XmlTreeSink},
 };
 
@@ -18,6 +19,22 @@ use super::{html_chunks, xml_tree_viewer::transform_document_to_xml_tree_view};
 use moli_dom::native::{
     Attribute as NativeAttribute, DomHost, NativeDom, NativeNodeId, Node, ParserConstruction,
 };
+
+// xml5ever tests discard_bom on every feed, even after a script pause.
+// Strip at most one initial XML signature before the first feed instead.
+pub(super) fn xml_parse_opts() -> XmlParseOpts {
+    XmlParseOpts {
+        tokenizer: XmlTokenizerOpts {
+            discard_bom: false,
+            ..XmlTokenizerOpts::default()
+        },
+        ..XmlParseOpts::default()
+    }
+}
+
+pub(super) fn without_xml_signature(input: &str) -> &str {
+    input.strip_prefix('\u{feff}').unwrap_or(input)
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct XmlParser;
@@ -93,8 +110,8 @@ impl XmlParser {
         if sink.note_lexical_errors(xml).is_break() {
             return (sink.finish().finish_dom_host(), true);
         }
-        let mut parser = parse_xml_document(sink, XmlParseOpts::default());
-        for chunk in html_chunks(xml) {
+        let mut parser = parse_xml_document(sink, xml_parse_opts());
+        for chunk in html_chunks(without_xml_signature(xml)) {
             parser.process(XmlStrTendril::from(chunk));
         }
         (parser.finish().finish_dom_host(), false)
@@ -134,8 +151,8 @@ impl XmlParser {
             sink.finish().finish_live_tree();
             return Some(());
         }
-        let mut parser = parse_xml_document(sink, XmlParseOpts::default());
-        for chunk in html_chunks(xml) {
+        let mut parser = parse_xml_document(sink, xml_parse_opts());
+        for chunk in html_chunks(without_xml_signature(xml)) {
             parser.process(XmlStrTendril::from(chunk));
         }
         parser.finish().finish_live_tree();
@@ -739,6 +756,29 @@ mod tests {
     use super::XmlParser;
     use moli_dom::native::{DomHost, NativeDom, NativeNodeId, Node, NodeType};
     use url::Url;
+
+    #[test]
+    fn xml_parser_consumes_one_signature_and_keeps_feff_at_input_boundaries() {
+        let url = Url::parse("https://example.test/decoded.xml").unwrap();
+        let prefix = "<r title=\"";
+        let fill = "a".repeat(crate::STREAM_CHUNK_BYTES - prefix.len());
+        let xml = format!("\u{feff}{prefix}{fill}\u{feff}b\">\u{feff}ok</r>");
+        let host = XmlParser.parse_dom_host(url.clone(), &xml);
+        let mut borrowed = DomHost::from_dom(NativeDom::new_xml(url));
+        let document = borrowed.document_handle();
+        XmlParser
+            .parse_inert_tree_into_document(&mut borrowed, document, &xml)
+            .unwrap();
+        for host in [&host, &borrowed] {
+            assert!(host.dom().parse_errors().is_empty());
+            let root = host.dom().document_element_handle().unwrap();
+            assert_eq!(
+                host.get_attribute(root, "title"),
+                Some(format!("{fill}\u{feff}b"))
+            );
+            assert_eq!(host.text_content(root).as_deref(), Some("\u{feff}ok"));
+        }
+    }
 
     #[test]
     fn xml_parser_discards_recovered_tree_after_doctype_error() {

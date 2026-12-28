@@ -33,6 +33,7 @@ use crate::{
         ParserMutationEffectDelivery, ParserRuntimeDomSinks, ParserStreamHtmlTreeSinkTarget,
     },
     stream::prepare_parser_script_handoff_for_static_document,
+    xml::{without_xml_signature, xml_parse_opts},
     xml_tree_viewer::transform_parser_target_to_xml_tree_view,
 };
 
@@ -58,6 +59,7 @@ struct XmlParserInputStream {
 struct XmlParserSession {
     tokenizer: XmlTokenizer<EmbedderPausingXmlTreeBuilder>,
     input_buffer: BufferQueue,
+    at_start: bool,
 }
 
 struct EmbedderPausingXmlTreeBuilder {
@@ -154,7 +156,7 @@ impl XmlDocumentStream {
             presentation,
         };
         Self {
-            parser: XmlParserSession::new(target, XmlParseOpts::default()),
+            parser: XmlParserSession::new(target, xml_parse_opts()),
             input: XmlParserInputStream::default(),
             eof_declared: false,
         }
@@ -379,6 +381,7 @@ impl XmlParserSession {
         Self {
             tokenizer,
             input_buffer: BufferQueue::default(),
+            at_start: true,
         }
     }
 
@@ -423,6 +426,11 @@ impl XmlParserSession {
     }
 
     fn pump_parser_step(&mut self, chunk: &str) -> ParserPumpOutcome {
+        let chunk = if !chunk.is_empty() && std::mem::take(&mut self.at_start) {
+            without_xml_signature(chunk)
+        } else {
+            chunk
+        };
         if !chunk.is_empty() {
             self.input_buffer.push_back(StrTendril::from(chunk));
         }
@@ -501,6 +509,7 @@ impl XmlParserSession {
         let Self {
             tokenizer,
             input_buffer,
+            ..
         } = self;
         debug_assert!(input_buffer.is_empty());
         tokenizer.end();
@@ -511,6 +520,7 @@ impl XmlParserSession {
         let Self {
             tokenizer,
             input_buffer,
+            ..
         } = self;
         debug_assert!(input_buffer.is_empty());
         tokenizer.end();
@@ -931,6 +941,24 @@ mod tests {
                     == Some(id)
             })
             .map(Node::id)
+    }
+
+    #[test]
+    fn incremental_xml_keeps_feff_after_signature_chunk_and_script_yield() {
+        let mut stream = XmlDocumentStream::new(test_url());
+        for part in [
+            "\u{feff}",
+            "<html xmlns='http://www.w3.org/1999/xhtml'><body id='text'>",
+            "\u{feff}one<script>0;</script>\u{feff}two</body></html>",
+        ] {
+            stream.append_to_end(part.to_owned());
+        }
+        let document = stream.finish();
+        let body = element_by_id(&document, "text").unwrap();
+        assert_eq!(
+            document.text_content(body).as_deref(),
+            Some("\u{feff}one0;\u{feff}two")
+        );
     }
 
     #[test]
