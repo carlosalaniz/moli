@@ -2,6 +2,7 @@ use super::*;
 use crate::host::HostTimerOwner;
 use crate::host::PublicEventDispatchResult;
 use crate::script_provenance::CompiledStringProvenance;
+use moli_webapi::events::state::EventState;
 
 impl DocumentRuntime {
     /// A reused Window and retained nodes keep their existing EventTargets.
@@ -348,20 +349,36 @@ impl DocumentRuntime {
         dispatch_target: EventTargetHandle,
         event: v8::Local<'s, v8::Object>,
     ) -> std::result::Result<PublicEventDispatchResult, String> {
-        let event_type = public_event_type(scope, event);
-        let composed = crate::context_bootstrap::event_backing(scope, event)
-            .get(scope, v8str(scope, "composed").into())
-            .is_some_and(|value| value.boolean_value(scope));
+        let state = EventState::new(scope, event);
+        let event_type = state.event_type(scope);
+        self.dispatch_public_event_with_state(
+            scope,
+            host_ptr,
+            dispatch_target,
+            state,
+            event_type.as_deref(),
+        )
+    }
+
+    pub(crate) fn dispatch_public_event_with_state<'s, 'i>(
+        &mut self,
+        scope: &mut v8::PinScope<'s, 'i>,
+        host_ptr: *mut PageScriptHost,
+        dispatch_target: EventTargetHandle,
+        state: EventState<'s>,
+        event_type: Option<&str>,
+    ) -> std::result::Result<PublicEventDispatchResult, String> {
+        let composed = state.boolean(scope, "composed");
         let mut path = if let Some(source_target) =
-            source_target_for_reference_event(scope, host_ptr, event)
+            source_target_for_reference_event(scope, host_ptr, state, event_type)
         {
             self.build_source_scoped_propagation_path(dispatch_target, source_target)
         } else {
             self.build_propagation_path(dispatch_target, composed)
         };
         self.append_child_document_window_to_path(scope, host_ptr, &mut path);
-        trim_window_from_subresource_load_path(dispatch_target, event_type.as_deref(), &mut path);
-        dispatch_public_event(scope, host_ptr, dispatch_target, &path, event)
+        trim_window_from_subresource_load_path(dispatch_target, event_type, &mut path);
+        dispatch_public_event(scope, host_ptr, dispatch_target, &path, state, event_type)
     }
 
     pub(crate) fn build_propagation_path(
@@ -529,15 +546,6 @@ impl DocumentRuntime {
     }
 }
 
-fn public_event_type(
-    scope: &mut v8::PinScope<'_, '_>,
-    event: v8::Local<'_, v8::Object>,
-) -> Option<String> {
-    crate::context_bootstrap::event_attribute(scope, event, "type")
-        .and_then(|value| value.to_string(scope))
-        .map(|value| value.to_rust_string_lossy(scope))
-}
-
 fn trim_window_from_subresource_load_path(
     dispatch_target: EventTargetHandle,
     event_type: Option<&str>,
@@ -554,17 +562,17 @@ fn trim_window_from_subresource_load_path(
     }
 }
 
-fn source_target_for_reference_event(
-    scope: &mut v8::PinScope<'_, '_>,
+fn source_target_for_reference_event<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
     host_ptr: *mut PageScriptHost,
-    event: v8::Local<'_, v8::Object>,
+    state: EventState<'s>,
+    event_type: Option<&str>,
 ) -> Option<EventTargetHandle> {
-    let event_type = public_event_type(scope, event)?;
-    let source = match event_type.as_str() {
+    let source = match event_type? {
         "beforetoggle" | "command" | "interest" | "loseinterest" | "toggle" => {
-            crate::context_bootstrap::event_attribute(scope, event, "source")?
+            state.get(scope, "source")?
         }
-        "submit" => crate::context_bootstrap::submit_event_submitter_value(scope, event)?,
+        "submit" => crate::context_bootstrap::submit_event_submitter_value(scope, state.event)?,
         _ => return None,
     };
     if source.is_null_or_undefined() || !source.is_object() {

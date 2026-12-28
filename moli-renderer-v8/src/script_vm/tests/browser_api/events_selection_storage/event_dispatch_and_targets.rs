@@ -2356,3 +2356,48 @@ fn sparse_dispatch_recomputes_visibility_across_a_closed_shadow_root() {
         .unwrap();
     assert_eq!(result, "2:main:main|2:button:button|2:main:main");
 }
+
+#[test]
+fn redispatch_after_an_empty_target_resets_only_transient_event_state() {
+    let mut vm = new_storage_test_vm("https://event-redispatch.test/");
+    let result = vm
+        .eval(
+            r#"
+    (() => {
+      function check(target) {
+        const event = new Event("probe", {cancelable:true});
+        const done = () => event.target === target && event.srcElement === target &&
+            event.currentTarget === null && event.eventPhase === 0 &&
+            !event.cancelBubble && event.composedPath().length === 0;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        target.addEventListener("other", () => { throw new Error("wrong event"); });
+        if (target.dispatchEvent(event) || !event.defaultPrevented || !done()) return "empty";
+        event.initEvent("probe", true, true);
+        const log = [];
+        target.addEventListener("probe", e => {
+          const path = e.composedPath();
+          log.push(path.length === 1 && path[0] === target && e.eventPhase === 2);
+          try { target.dispatchEvent(e); } catch (error) { log.push(error.name); }
+          e.preventDefault();
+          log.push(e.defaultPrevented);
+          target.addEventListener("probe", later => {
+            log.push(later === e && later.currentTarget === target);
+            later.preventDefault();
+          }, {once:true});
+        }, {capture:true, once:true, passive:true});
+        if (target.dispatchEvent(event) || !done()) return "listener";
+        event.initEvent("probe", false, true);
+        if (!target.dispatchEvent(event) || !done()) return "after";
+        return log.join(",");
+      }
+      return [check(new EventTarget()), check(document.createElement("p"))].join("|");
+    })()
+    "#,
+        )
+        .expect("reuse on a previously empty event target");
+    assert_eq!(
+        result,
+        "true,InvalidStateError,false,true|true,InvalidStateError,false,true"
+    );
+}
