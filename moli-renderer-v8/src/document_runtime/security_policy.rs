@@ -361,7 +361,7 @@ impl DocumentRuntime {
             .dom_host
             .shadow_including_subtrees_last_child_first(connected_roots)
         {
-            if let Some(element) = node.value().as_element() {
+            if let Some(element) = node.data().as_element() {
                 let handle = node.id();
                 if collect_meta_with_styles
                     && element.is_html_element("meta")
@@ -1945,7 +1945,10 @@ impl DocumentRuntime {
 
     pub(crate) fn process_connected_meta_content_security_policies(&self, roots: &[DomHandle]) {
         for node in self.dom_host.light_subtrees_last_child_first(roots) {
-            if node.value().is_html_element_named("meta")
+            if node
+                .data()
+                .as_element()
+                .is_some_and(|element| element.is_html_element("meta"))
                 && let Some(document) = node.owner_document()
             {
                 self.process_meta_content_security_policy_node(document.id(), node);
@@ -1981,7 +1984,7 @@ impl DocumentRuntime {
             return;
         }
         let policy = {
-            let Some(element) = node.value().as_element() else {
+            let Some(element) = node.data().as_element() else {
                 return;
             };
             if element.namespace() != "http://www.w3.org/1999/xhtml"

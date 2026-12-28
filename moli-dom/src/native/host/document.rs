@@ -1887,7 +1887,7 @@ impl DomHost {
         let mut shadow_hosts = Vec::new();
         let has_shadows = self.has_shadow_roots();
         for (cursor, record_candidates) in self.insertion_subtrees_last_child_first(roots) {
-            let Some(element) = cursor.value().as_element() else {
+            let Some(element) = cursor.data().as_element() else {
                 continue;
             };
             let handle = cursor.id();
