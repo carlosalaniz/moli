@@ -176,6 +176,7 @@ pub(super) enum DomStringReflection {
     AnchorReferrerPolicy,
     AnchorRev,
     AnchorShape,
+    AnchorWindowFeatures,
     AreaAlt,
     AreaCoords,
     AreaDownload,
@@ -183,6 +184,7 @@ pub(super) enum DomStringReflection {
     AreaReferrerPolicy,
     AreaShape,
     AreaType,
+    AreaWindowFeatures,
     BrClear,
     DataValue,
     ElementTiming,
@@ -305,6 +307,7 @@ pub(super) enum DomStringReflection {
     InputFormTarget,
 
     FormTarget,
+    FormWindowFeatures,
 
     RangeGroupMin,
     RangeGroupMax,
@@ -394,6 +397,14 @@ const DOM_STRING_REFLECTION_DESCRIPTORS: &[(DomStringReflection, DomStringReflec
             DomStringReflectionDescriptor::new("HTMLAnchorElement", "shape", "shape"),
         ),
         (
+            DomStringReflection::AnchorWindowFeatures,
+            DomStringReflectionDescriptor::new(
+                "HTMLAnchorElement",
+                "windowfeatures",
+                "windowFeatures",
+            ),
+        ),
+        (
             DomStringReflection::AreaAlt,
             DomStringReflectionDescriptor::new("HTMLAreaElement", "alt", "alt"),
         ),
@@ -433,6 +444,14 @@ const DOM_STRING_REFLECTION_DESCRIPTORS: &[(DomStringReflection, DomStringReflec
                 "area",
                 "type",
                 "type",
+            ),
+        ),
+        (
+            DomStringReflection::AreaWindowFeatures,
+            DomStringReflectionDescriptor::new(
+                "HTMLAreaElement",
+                "windowfeatures",
+                "windowFeatures",
             ),
         ),
         (
@@ -1044,6 +1063,14 @@ const DOM_STRING_REFLECTION_DESCRIPTORS: &[(DomStringReflection, DomStringReflec
                 "form",
                 "target",
                 "target",
+            ),
+        ),
+        (
+            DomStringReflection::FormWindowFeatures,
+            DomStringReflectionDescriptor::new(
+                "HTMLFormElement",
+                "windowfeatures",
+                "windowFeatures",
             ),
         ),
         (
