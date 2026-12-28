@@ -36,6 +36,9 @@ GROUPS = (
     "strings",
     "events",
     "transfer",
+    "paths",
+    "bindings",
+    "structure",
 )
 
 
