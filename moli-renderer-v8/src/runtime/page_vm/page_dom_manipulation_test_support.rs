@@ -17,6 +17,7 @@ pub(crate) enum PageDomManipulationTestFamily {
     DocumentCompletion,
     BroadcastChannel,
     PromiseRejection,
+    CrashReportInitialization,
     StorageEvent,
     HashChange,
     ElementToggle,
@@ -49,6 +50,9 @@ impl PageDomManipulationTestFamily {
             ) | (
                 Self::PromiseRejection,
                 RendererPageDomManipulationOwner::PromiseRejection(_)
+            ) | (
+                Self::CrashReportInitialization,
+                RendererPageDomManipulationOwner::CrashReportInitialization(_)
             ) | (
                 Self::StorageEvent,
                 RendererPageDomManipulationOwner::StorageEvent(_)

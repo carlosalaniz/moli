@@ -1293,6 +1293,10 @@ pub(crate) struct PageScriptHost {
     next_web_locks_task_id: crate::page_task_queue::RendererPageWebLocksTaskId,
     web_locks_clients: web_locks_tasks::WindowWebLocksClients,
     next_webcrypto_task_id: crate::page_task_queue::RendererPageWebCryptoTaskId,
+    pub(crate) crash_reports: HashMap<
+        RuntimeObservableContextToken,
+        crate::context_bootstrap::crash_report::CrashReportBuffer,
+    >,
     #[cfg(feature = "audio-ext")]
     pub(crate) window_audio: HashMap<
         RuntimeObservableContextToken,

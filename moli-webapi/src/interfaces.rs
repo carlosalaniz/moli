@@ -139,6 +139,7 @@ moli_webapi_declare::declare_web_api_catalog! {
     PerformanceServerTiming;
     ReportBody;
     ReportingObserver;
+    CrashReportContext;
     SpeechSynthesisErrorEvent: SpeechSynthesisEvent;
     SpeechSynthesisEvent: Event;
     WebTransport;

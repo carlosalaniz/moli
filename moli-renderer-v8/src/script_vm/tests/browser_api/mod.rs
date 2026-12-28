@@ -31,6 +31,7 @@ mod clipboard_storage;
 mod compat_mouse_targets;
 mod console;
 mod control_activation;
+mod crash_report;
 mod crypto_misc;
 mod crypto_subtle_aes;
 mod crypto_subtle_digest;

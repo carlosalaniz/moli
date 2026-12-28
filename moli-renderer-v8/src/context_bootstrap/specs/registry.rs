@@ -320,6 +320,10 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::ReportingObserver,
     },
     ConstructorSpec {
+        interface: web_api_interfaces::CrashReportContext::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
         interface: web_api_interfaces::SpeechSynthesisErrorEvent::DESCRIPTOR,
         kind: ConstructorKind::SpeechSynthesisErrorEvent,
     },

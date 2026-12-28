@@ -138,6 +138,7 @@ pub(crate) enum RendererPageDomManipulationOwner {
     CheckDocumentCompletion(RendererPageMainDocumentTaskOwner),
     BroadcastChannel(RendererPageBroadcastChannelDeliveryOwner),
     PromiseRejection(RendererPagePromiseRejectionOwner),
+    CrashReportInitialization(RendererPageWindowDocumentTaskOwner<WindowExecutionContextIdentity>),
     StorageEvent(RendererPageStorageEventDeliveryOwner),
     HashChange(RendererPageHashChangeDeliveryOwner),
     ElementToggle(RendererPageElementToggleEventOwner),
@@ -165,6 +166,7 @@ pub(crate) enum RendererPageDomManipulationTask {
     CheckDocumentCompletion(RendererPageMainDocumentTaskOwner),
     BroadcastChannel(RendererPageBroadcastChannelDeliveryTask),
     PromiseRejection(RendererPagePromiseRejectionTask),
+    CrashReportInitialization(RendererPageWindowDocumentTaskOwner<WindowExecutionContextIdentity>),
     StorageEvent(RendererPageStorageEventDeliveryTask),
     HashChange(RendererPageHashChangeDeliveryTask),
     ElementToggle(RendererPageElementToggleEventTask),
@@ -205,6 +207,9 @@ impl RendererPageDomManipulationTask {
             }
             Self::PromiseRejection(task) => {
                 RendererPageDomManipulationOwner::PromiseRejection(task.owner)
+            }
+            Self::CrashReportInitialization(owner) => {
+                RendererPageDomManipulationOwner::CrashReportInitialization(*owner)
             }
             Self::StorageEvent(task) => {
                 RendererPageDomManipulationOwner::StorageEvent(task.owner())
@@ -314,6 +319,7 @@ pub(crate) enum PageDomManipulationTurnAction {
     CheckedDocumentCompletion,
     BroadcastChannel(super::PageBroadcastChannelDeliveryTurnAction),
     PromiseRejection(PagePromiseRejectionTurnAction),
+    CrashReportInitialization { settled: bool },
     StorageEvent(super::PageStorageEventDeliveryTurnAction),
     HashChange(super::PageHashChangeDeliveryTurnAction),
     ElementToggle(super::PageElementToggleEventTurnAction),
@@ -427,6 +433,16 @@ impl RendererPageDomManipulationSender {
                 root_document: self.root_document,
                 id,
             })
+    }
+
+    pub(crate) fn send_crash_report_initialization(
+        &self,
+        identity: WindowExecutionContextIdentity,
+    ) -> Result<(), RendererPageDomManipulationRouteClosed> {
+        self.route
+            .send(RendererPageDomManipulationTask::CrashReportInitialization(
+                RendererPageWindowDocumentTaskOwner::new(self.root_document, identity),
+            ))
     }
 
     pub(crate) fn send_promise_rejection(
