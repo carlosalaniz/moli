@@ -3,9 +3,8 @@ use crate::custom_elements::is_valid_custom_element_name;
 const MATHML_NAMESPACE: &str = "http://www.w3.org/1998/Math/MathML";
 
 pub fn html_element_interface_name(local_name: &str) -> &'static str {
-    if local_name != local_name.to_ascii_lowercase() {
-        return "HTMLUnknownElement";
-    }
+    // Built-in names are matched exactly. The custom element name check
+    // also rejects ASCII uppercase letters, including after the hyphen.
     match local_name {
         "a" => "HTMLAnchorElement",
         "abbr" | "acronym" | "address" | "article" | "aside" | "b" | "basefont" | "bdi" | "bdo"

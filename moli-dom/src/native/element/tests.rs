@@ -329,6 +329,11 @@ fn html_element_interface_name_covers_replay_tags() {
     assert_eq!(html_element_interface_name("unknown"), "HTMLUnknownElement");
     assert_eq!(html_element_interface_name("hi"), "HTMLUnknownElement");
     assert_eq!(html_element_interface_name("x-foo"), "HTMLElement");
+    assert_eq!(html_element_interface_name("li"), "HTMLLIElement");
+    assert_eq!(html_element_interface_name("LI"), "HTMLUnknownElement");
+    assert_eq!(html_element_interface_name("dIv"), "HTMLUnknownElement");
+    assert_eq!(html_element_interface_name("x-Foo"), "HTMLUnknownElement");
+    assert_eq!(html_element_interface_name("x-É"), "HTMLElement");
 }
 
 #[test]
