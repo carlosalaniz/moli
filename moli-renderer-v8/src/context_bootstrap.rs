@@ -85,6 +85,7 @@ pub(crate) use self::idle_detection::{
 };
 mod image_data;
 mod indexed_db;
+mod indexed_list;
 #[cfg(test)]
 pub(crate) use exposed_interfaces::{
     interface_materialization_count as lazy_constructor_materialization_count,
