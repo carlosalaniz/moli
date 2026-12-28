@@ -307,7 +307,7 @@ impl LiveCollectionDescriptor {
                 .node_ref(self.root)
                 .into_iter()
                 .flat_map(|root| root.children())
-                .filter(|child| !elements_only || child.value().is_element())
+                .filter(|child| !elements_only || child.is_element())
                 .map(|child| child.id())
                 .collect()
         } else if self.query_kind == LiveCollectionQueryKind::TagName {
