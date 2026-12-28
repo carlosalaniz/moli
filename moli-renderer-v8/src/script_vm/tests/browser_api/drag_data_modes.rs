@@ -95,14 +95,16 @@ fn constructed_transfer_remains_writable_after_synthetic_event_dispatch() {
     assert_eq!(
         vm.eval(
             r#"
-      globalThis.dt=new DataTransfer(); const item=dt.items.add('before','text/plain');
-      document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt}));
-      dt.setData('text/plain','after');
-      JSON.stringify([dt.getData('text/plain'),dt.items[0]===item,item.kind,dt.items.length])
+      const dt = new DataTransfer();
+      const item = dt.items.add('before', 'text/plain');
+      document.dispatchEvent(new DragEvent('drop', {dataTransfer: dt}));
+      const retained = dt.items[0] === item && item.kind === 'string';
+      dt.setData('text/plain', 'after');
+      JSON.stringify([retained, dt.getData('text/plain'), dt.items[0] === item, item.kind, dt.items.length])
     "#
         )
         .unwrap(),
-        r#"["after",true,"string",1]"#
+        r#"[true,"after",false,"",1]"#
     );
 }
 
