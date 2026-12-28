@@ -66,35 +66,38 @@ struct XmlLiveTreeSinkTarget<'a> {
 
 impl XmlParser {
     pub fn parse(&self, final_url: Url, xml: String) -> NativeDom {
-        self.parse_with_presentation(final_url, xml, false)
+        self.parse_dom_host(final_url, &xml).into_dom()
     }
 
     /// Parses a top-level XML navigation and applies Chromium's source-tree
     /// presentation when the document has no associated style information.
     /// DOMParser and child-document callers must use the raw parser entry point.
     pub fn parse_top_level_document(&self, final_url: Url, xml: String) -> NativeDom {
-        self.parse_with_presentation(final_url, xml, true)
+        let (host, lexical_error) = self.parse_document(final_url, &xml);
+        let document = host.into_dom();
+        if lexical_error {
+            document
+        } else {
+            transform_document_to_xml_tree_view(document)
+        }
     }
 
-    fn parse_with_presentation(
-        &self,
-        final_url: Url,
-        xml: String,
-        present_unstyled_xml: bool,
-    ) -> NativeDom {
+    /// Returns the owned, unstyled document. The source is only borrowed
+    /// during tokenization, including the lexical error check.
+    pub fn parse_dom_host(&self, final_url: Url, xml: &str) -> DomHost {
+        self.parse_document(final_url, xml).0
+    }
+
+    fn parse_document(&self, final_url: Url, xml: &str) -> (DomHost, bool) {
         let sink = XmlDocumentSink::new(XmlLiveTreeSinkTarget::new_owned(final_url));
-        if sink.note_lexical_errors(&xml).is_break() {
-            return sink.finish().finish_document();
+        if sink.note_lexical_errors(xml).is_break() {
+            return (sink.finish().finish_dom_host(), true);
         }
         let mut parser = parse_xml_document(sink, XmlParseOpts::default());
-        for chunk in html_chunks(&xml) {
+        for chunk in html_chunks(xml) {
             parser.process(XmlStrTendril::from(chunk));
         }
-        let mut document = parser.finish().finish_document();
-        if present_unstyled_xml {
-            document = transform_document_to_xml_tree_view(document);
-        }
-        document
+        (parser.finish().finish_dom_host(), false)
     }
 
     /// Parses an inert XML tree directly into an empty XML Document that
@@ -290,11 +293,11 @@ impl XmlLiveTreeSinkTarget<'static> {
         }
     }
 
-    fn finish_document(self) -> NativeDom {
+    fn finish_dom_host(self) -> DomHost {
         let XmlDomHost::Owned(dom_host) = self.dom_host else {
             unreachable!("owned XML parsing must finish with an owned DOM host")
         };
-        dom_host.snapshot_document()
+        *dom_host
     }
 }
 

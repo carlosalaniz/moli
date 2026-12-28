@@ -474,9 +474,9 @@ impl HtmlParser {
         self.parse_dom_host(final_url, html).into_dom()
     }
 
-    pub fn parse_dom_host(&self, final_url: Url, html: String) -> DomHost {
+    pub fn parse_dom_host(&self, final_url: Url, html: impl AsRef<str>) -> DomHost {
         let stream = self.start_document(final_url);
-        for chunk in html_chunks(&html) {
+        for chunk in html_chunks(html.as_ref()) {
             stream.feed(chunk);
         }
         stream.finish_dom_host()
@@ -487,13 +487,24 @@ impl HtmlParser {
         final_url: Url,
         html: String,
     ) -> NativeDom {
+        self.parse_dom_host_without_declarative_shadow_roots(final_url, &html)
+            .into_dom()
+    }
+
+    /// DOMParser can transfer the completed host without copying source
+    /// bytes or reconstructing document state from a snapshot.
+    pub fn parse_dom_host_without_declarative_shadow_roots(
+        &self,
+        final_url: Url,
+        html: &str,
+    ) -> DomHost {
         let target =
             ParserStreamHtmlTreeSinkTarget::new_with_declarative_shadow_roots(final_url, false);
         let stream = HtmlTreeSinkStream::from_target_with_scripting(target, self.scripting_enabled);
-        for chunk in html_chunks(&html) {
+        for chunk in html_chunks(html) {
             stream.feed(chunk);
         }
-        stream.finish()
+        stream.finish_dom_host()
     }
 
     pub fn start_document(&self, final_url: Url) -> DocumentStream {
@@ -554,13 +565,13 @@ impl HtmlParser {
         final_url: Url,
         context_namespace: &str,
         context_local_name: &str,
-        html: String,
+        html: impl AsRef<str>,
     ) -> NativeDom {
         self.parse_fragment_with_declarative_shadow_roots(
             final_url,
             context_namespace,
             context_local_name,
-            html,
+            html.as_ref(),
             false,
             self.scripting_enabled,
         )
@@ -571,7 +582,7 @@ impl HtmlParser {
         final_url: Url,
         context_namespace: &str,
         context_local_name: &str,
-        html: String,
+        html: &str,
         allow_declarative_shadow_roots: bool,
         scripting_enabled: bool,
     ) -> NativeDom {
@@ -588,10 +599,10 @@ impl HtmlParser {
             scripting_enabled,
         );
 
-        for chunk in html_chunks(&html) {
+        for chunk in html_chunks(html) {
             parser.process(StrTendril::from(chunk));
         }
-        parser.finish().finish_document(html)
+        parser.finish().finish_dom_host().into_dom()
     }
 
     /// Parses an inert HTML fragment directly into a runtime-owned detached
@@ -2106,7 +2117,7 @@ mod tests {
             assert!(document.is_html_element_named(children[0], "html"));
             let expected_mode = HtmlParser::SCRIPTING_ENABLED.parse_dom_host(
                 Url::parse("https://example.test/control").unwrap(),
-                "<!doctype html><p>control".to_owned(),
+                "<!doctype html><p>control",
             );
             assert_eq!(
                 document.document_quirks_mode_for_handle(root),
@@ -2135,7 +2146,7 @@ mod tests {
                     Url::parse("https://example.test/").unwrap(),
                     namespace,
                     local_name,
-                    source.to_owned(),
+                    source,
                 );
             let root = first_element_by_ns(&document, HTML_NS, "html");
             assert_eq!(
@@ -2328,7 +2339,7 @@ mod tests {
                     Url::parse("https://example.test/").expect("test url"),
                     HTML_NS,
                     "body",
-                    "<noscript><span id='fallback'></span></noscript>".to_owned(),
+                    "<noscript><span id='fallback'></span></noscript>",
                 )
         };
 
@@ -2360,8 +2371,7 @@ mod tests {
                 "<link rel='stylesheet' href='/inside.css'>",
                 "<style>@import url('/inside-import.css');</style>",
                 "</template>",
-            )
-            .to_owned(),
+            ),
         );
         assert!(
             document
@@ -2449,7 +2459,7 @@ mod tests {
                 Url::parse("https://example.test/").expect("test url"),
                 HTML_NS,
                 "select",
-                "<div id='fragment-wrapper'><option>value</option></div>".to_owned(),
+                "<div id='fragment-wrapper'><option>value</option></div>",
             );
         let fragment_wrapper = first_element_by_ns(&fragment, HTML_NS, "div");
         let fragment_option = first_element_by_ns(&fragment, HTML_NS, "option");
