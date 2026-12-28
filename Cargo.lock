@@ -6214,6 +6214,7 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "typed-num",
+ "unicode-bidi",
  "unicode-normalization",
  "unicode-segmentation",
  "url",
