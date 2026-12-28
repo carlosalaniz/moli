@@ -44,6 +44,7 @@ jobs:
       base_sha: ${{ steps.refs.outputs.base_sha }}
       head_sha: ${{ steps.refs.outputs.head_sha }}
       execution_order: ${{ steps.refs.outputs.execution_order }}
+      allocator_changed: ${{ steps.refs.outputs.allocator_changed }}
     steps:
       - name: Checkout exact HEAD
         uses: actions/checkout@v4
@@ -86,6 +87,9 @@ jobs:
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "execution_order=$execution_order" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet "$base_sha" "$head_sha" -- .cargo/config.toml Cargo.toml rust-toolchain moli-v8-init moli/src/main.rs; then
+            echo "allocator_changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
   format:
     name: Format
@@ -212,6 +216,38 @@ jobs:
           -p moli-renderer-v8 -p moli-protocol -p moli-protocol-server
           --features ace-protocol
           -E 'test(ace_page_task) | test(browser_runtime)'
+
+  windows-allocator:
+    name: Windows PA / ${{ matrix.target }}
+    needs: resolve-refs
+    if: needs.resolve-refs.outputs.allocator_changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-refs.outputs.head_sha }}
+          persist-credentials: false
+      - name: Exercise the final CLI with the UCRT shim and V8
+        shell: pwsh
+        env:
+          MOLI_PA_THREAD_CACHE: "1"
+          TARGET: ${{ matrix.target }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $toolchain = (Get-Content rust-toolchain -Raw).Trim()
+          rustup toolchain install $toolchain --profile minimal --no-self-update
+          cargo build --locked --release --target $env:TARGET -p moli
+          $exe = "target/$env:TARGET/release/moli.exe"
+          $result = & $exe fetch --lazy --eval 'document.querySelectorAll("p").length' 'data:text/html,%3Cp%3Eok%3C/p%3E'
+          if ($result -ne "1") { throw "Unexpected V8 result: $result" }
 
   windows-persistent-storage:
     name: Windows persistent storage
