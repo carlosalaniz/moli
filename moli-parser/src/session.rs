@@ -298,6 +298,9 @@ impl HtmlParserSession {
         let tree_builder =
             EmbedderPausingTreeBuilder::new_for_fragment(sink, context_handle, opts.tree_builder);
         let tokenizer_options = TokenizerOpts {
+            // A fragment is already a DOM string. U+FEFF is data even at
+            // the beginning of the string or a later tokenizer feed.
+            discard_bom: false,
             initial_state: Some(
                 tree_builder
                     .inner
