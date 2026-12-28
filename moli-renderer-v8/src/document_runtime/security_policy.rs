@@ -296,7 +296,16 @@ impl DocumentRuntime {
         connected_roots: &[DomHandle],
         stylesheet_owner_changes: &[crate::dom::native::DomStylesheetOwnerChange],
     ) {
-        self.process_connected_meta_content_security_policies(connected_roots);
+        // Meta policies must precede any inline style check. If the batch
+        // only inserts roots, the style walk below just collects work until
+        // all policies are installed. It can also process meta in that pass
+        // when the light and shadow-including walks are identical.
+        let collect_meta_with_styles = attribute_mutations.is_empty()
+            && stylesheet_owner_changes.is_empty()
+            && !self.dom_host.has_shadow_roots();
+        if !collect_meta_with_styles {
+            self.process_connected_meta_content_security_policies(connected_roots);
+        }
         let mut checked_attributes = HashSet::new();
         for mutation in attribute_mutations {
             let target = mutation.target();
@@ -348,16 +357,19 @@ impl DocumentRuntime {
         // Only actual style attributes have to cross into the mutable CSP
         // checks. A shadow tree follows its host's light children.
         let mut pending_attributes = Vec::new();
-        let has_shadow_roots = self.dom_host.has_shadow_roots();
+        let has_shadow_roots = !collect_meta_with_styles && self.dom_host.has_shadow_roots();
         let mut stack = smallvec::SmallVec::<[_; 8]>::new();
-        for &root in connected_roots {
-            let Some(root) = self.dom_host.dom().node_ref(root) else {
-                continue;
-            };
+        for root in self.dom_host.dom().root_refs(connected_roots) {
             stack.push(root);
             while let Some(node) = stack.pop() {
                 if let Some(element) = node.value().as_element() {
                     let handle = node.id();
+                    if collect_meta_with_styles
+                        && element.is_html_element("meta")
+                        && let Some(document) = node.owner_document()
+                    {
+                        self.process_meta_content_security_policy_handle(document.id(), handle);
+                    }
                     if let Some(source) = element.attribute("style")
                         && !checked_attributes.contains(&handle)
                         && unsafe { &*host_ptr }.element_inline_style_csp_state(handle)
@@ -1943,10 +1955,7 @@ impl DocumentRuntime {
 
     pub(crate) fn process_connected_meta_content_security_policies(&self, roots: &[DomHandle]) {
         let mut stack = smallvec::SmallVec::<[_; 8]>::new();
-        for &root in roots {
-            let Some(root) = self.dom_host.dom().node_ref(root) else {
-                continue;
-            };
+        for root in self.dom_host.dom().root_refs(roots) {
             stack.push(root);
             while let Some(node) = stack.pop() {
                 if node.value().is_html_element_named("meta")

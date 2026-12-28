@@ -528,6 +528,33 @@ fn hyperlink_javascript_url_csp_checks_the_source_document_before_target_selecti
 }
 
 #[test]
+fn inserted_meta_policy_precedes_inline_style_checks_for_the_whole_batch() {
+    let mut vm = new_parsed_test_vm(
+        "https://inserted-meta-policy.test/",
+        "<!doctype html><head></head><body></body>",
+    );
+    vm.eval(
+        r#"
+        document.head.innerHTML =
+            '<title style="color:red">title</title>' +
+            '<meta http-equiv="Content-Security-Policy" content="style-src \'none\'">';
+    "#,
+    )
+    .unwrap();
+    let host = vm._context_host.borrow();
+    let title = host
+        .dom_host()
+        .dom()
+        .nodes()
+        .find(|node| node.is_html_element_named("title"))
+        .unwrap();
+    assert_eq!(
+        host.element_inline_style_csp_state(title.id()),
+        crate::style_engine::InlineStyleCspState::BlockedAttribute,
+    );
+}
+
+#[test]
 fn inline_style_csp_blocks_cascade_preserves_text_and_targets_source_elements() {
     let mut vm = new_storage_test_vm("https://inline-style-csp.test/page.html");
     let policies = [

@@ -143,9 +143,14 @@ pub(super) fn meta_refresh_navigations_from_mutation(
 ) -> Vec<MetaRefreshMutationCandidate> {
     let document_handle = dom_host.document_handle();
     let mut handles = Vec::new();
-    for &root in effects.tree().connected_roots() {
+    for root in dom_host.dom().root_refs(effects.tree().connected_roots()) {
+        // Tree insertions include detached fragments. The final navigation
+        // check requires a connected document tree, so skip their descendants.
+        if !root.value().is_connected() {
+            continue;
+        }
         for handle in dom_host.elements_by_tag_name_ns(
-            root,
+            root.id(),
             Some("http://www.w3.org/1999/xhtml"),
             "meta",
             true,
