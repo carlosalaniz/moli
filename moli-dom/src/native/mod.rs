@@ -616,7 +616,12 @@ impl NativeDom {
     }
 
     pub fn create_text_node(&mut self, data: &str) -> NativeNodeId {
-        self.create_text_node_for_document(self.document_node_id, data)
+        self.create_node(
+            NodeData::Text(Text::from(data)),
+            Some(self.document_node_id),
+            false,
+            false,
+        )
     }
 
     pub fn create_text_node_for_document(
