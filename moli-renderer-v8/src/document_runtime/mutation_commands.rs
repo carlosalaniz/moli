@@ -2004,6 +2004,7 @@ pub(crate) struct RuntimeMutationApplyResult {
     stylesheet_owner_changes: Vec<crate::dom::native::DomStylesheetOwnerChange>,
     inline_style_attribute_csp_mutations: Vec<InlineStyleAttributeCspMutation>,
     connected_style_csp_roots: smallvec::SmallVec<[DomHandle; 2]>,
+    style_free_insertion: Option<crate::dom::native::StyleFreeInsertion>,
 }
 
 #[derive(Clone, Debug)]
@@ -2042,6 +2043,7 @@ pub(super) fn finish_runtime_mutation_effects(
         stylesheet_owner_changes,
         inline_style_attribute_csp_mutations,
         connected_style_csp_roots,
+        style_free_insertion,
     } = result;
 
     runtime.queue_devtools_dom_mutations(devtools_dom_mutations);
@@ -2063,7 +2065,14 @@ pub(super) fn finish_runtime_mutation_effects(
             scope,
             host_ptr,
             &inline_style_attribute_csp_mutations,
-            &connected_style_csp_roots,
+            // A callback can mutate a previously plain root. Check the
+            // stamp only now and always handle explicit attribute and
+            // stylesheet-owner work, including changes to the parent.
+            if style_free_insertion.is_some_and(|s| s.is_current(&runtime.dom_host)) {
+                &[]
+            } else {
+                &connected_style_csp_roots
+            },
             &stylesheet_owner_changes,
         );
     }
@@ -2396,6 +2405,7 @@ pub(super) fn prepare_runtime_mutation_effects(
         stylesheet_owner_changes,
         inline_style_attribute_csp_mutations,
         connected_style_csp_roots,
+        style_free_insertion: effects.tree().style_free_insertion(),
     }
 }
 
