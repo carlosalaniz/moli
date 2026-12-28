@@ -58,6 +58,7 @@ jobs:
       - name: Check standalone Moli release dependencies
         run: |
           rustup toolchain install "$(cat rust-toolchain)" --profile minimal --no-self-update
+          echo "$(dirname "$(rustc --print target-libdir)")/bin/gcc-ld" >> "$GITHUB_PATH"
           python3 - <<'PY'
           from scripts.release import rust_host_target, verify_release_features
           verify_release_features(rust_host_target())

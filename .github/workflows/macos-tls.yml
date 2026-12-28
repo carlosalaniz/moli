@@ -33,6 +33,7 @@ jobs:
         run: |
           toolchain=$(tr -d '[:space:]' < rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --component clippy --no-self-update
+          echo "$(dirname "$(rustc --print target-libdir)")/bin/gcc-ld" >> "$GITHUB_PATH"
       - name: Check macOS code
         run: cargo clippy --locked -p moli-curl --all-targets -- -D warnings
       - name: Test HTTP and WebSocket runtime

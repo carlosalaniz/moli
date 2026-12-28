@@ -4,6 +4,29 @@
 # [target.'cfg(all(target_os = "linux", target_env = "gnu"))']
 # rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
 
+# Match the LLVM version of the V8 bindings in every profile. Keep these
+# target flags alongside platform-specific linker settings in Cargo.
+[target.'cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android", target_env = "ohos", target_vendor = "apple", target_env = "msvc"))']
+rustflags = ["-Clinker-plugin-lto"]
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))']
+# Reuse the ThinLTO backends across test binaries and incremental links.
+rustflags = ["-Clink-arg=-Wl,--thinlto-cache-dir=target/thinlto-cache"]
+
+# GCC on native Linux arm64 can otherwise use GNU ld for LLVM bitcode.
+[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "aarch64"))']
+rustflags = ["-Clink-arg=-fuse-ld=lld"]
+
+[target.'cfg(target_env = "msvc")']
+linker = "rust-lld"
+# Native builds pass these flags to proc macros too. Cargo adds
+# -C prefer-dynamic, which rustc rejects with linker plugin LTO on MSVC.
+# Chromium's UCRT shim and the bundled C++ runtime use the static release CRT.
+rustflags = ["-Cprefer-dynamic=no", "-Ctarget-feature=+crt-static"]
+
+[target.'cfg(target_os = "macos")']
+rustflags = ["-Clink-arg=-fuse-ld=lld"]
+
 # Avoid the large runtime relocation table emitted by the default PIE link.
 # This gives up main-executable ASLR and applies to all Cargo profiles because
 # target rustflags cannot be scoped to release builds.
@@ -15,12 +38,27 @@ rustflags = [
     "-C", "link-arg=-Wl,--icf=safe",
 ]
 
+[env]
+# Catch RUSTFLAGS overrides that would silently select the older native V8.
+MOLI_V8_REQUIRE_THINLTO = "1"
+
+# cc-rs also translates linker-plugin-lto to -flto=thin for local C/C++.
+# Apple Clang can emit stack probes that LLVM 23 cannot lower. Keep those
+# dependencies native. Rust and the prebuilt V8 bindings still use ThinLTO.
+CPPFLAGS_aarch64_apple_darwin = "-fno-lto"
+CPPFLAGS_x86_64_apple_darwin = "-fno-lto"
+CPPFLAGS_aarch64_apple_ios = "-fno-lto"
+CPPFLAGS_aarch64_apple_ios_sim = "-fno-lto"
+
+# rustc 1.101 emits GNU plugin options for Apple CPUs too. Translate just
+# that pair to ld64.lld's Mach-O spelling in the Clang driver.
+CCC_OVERRIDE_OPTIONS = '#s/^-Wl,-plugin-opt=O([0-3]),-plugin-opt=mcpu=(apple-[^,]+|penryn)$/-Wl,--lto-O\1,-mcpu,\2/'
+
 # Most local tests spin up direct in-process HTTP servers and assert on
 # exact request/response behavior. In this environment, inheriting the
 # shell proxy settings would route those test requests through the host
 # proxy and cause broad unrelated failures, so test builds explicitly
 # clear curl's proxy when no proxy override was requested.
-[env]
 all_proxy = { value = "", force = true }
 http_proxy = { value = "", force = true }
 https_proxy = { value = "", force = true }

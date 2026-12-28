@@ -117,6 +117,11 @@ jobs:
           apt-get update
           apt-get install --yes --no-install-recommends binutils cmake libclang-dev python3
 
+      - name: Select the linker bundled with rustc on Linux ARM64
+        if: matrix.arch == 'aarch64'
+        shell: bash
+        run: echo "$(dirname "$(rustc --print target-libdir)")/bin/gcc-ld" >> "$GITHUB_PATH"
+
       - name: Set up Linux ARMv7
         if: matrix.arch == 'armv7'
         uses: ./.github/actions/setup-linux-armv7
@@ -193,6 +198,7 @@ jobs:
           toolchain=$(tr -d '[:space:]' < rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           rustc --version
+          echo "$(dirname "$(rustc --print target-libdir)")/bin/gcc-ld" >> "$GITHUB_PATH"
 
       - name: Build and package
         shell: bash
@@ -261,6 +267,7 @@ jobs:
         shell: pwsh
         run: >-
           python scripts/release.py
+          --target "${{ matrix.target }}"
           --version "${{ needs.validate.outputs.version }}"
           --expected-target "${{ matrix.target }}"
 
