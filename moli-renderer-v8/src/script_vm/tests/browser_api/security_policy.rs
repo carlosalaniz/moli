@@ -528,6 +528,47 @@ fn hyperlink_javascript_url_csp_checks_the_source_document_before_target_selecti
 }
 
 #[test]
+fn iframe_meta_csp_starts_in_the_document_head_and_survives_removal() {
+    let mut vm = new_storage_html_test_vm("https://meta-csp-child.test/");
+    let result = vm
+        .eval(r#"(() => {
+            const runScript = (realm) => {
+                realm.__cspScriptRan = false;
+                const script = realm.document.createElement("script");
+                script.textContent = "window.__cspScriptRan = true";
+                realm.document.body.appendChild(script);
+                script.remove();
+                return realm.__cspScriptRan;
+            };
+            const frame = document.createElement('iframe');
+            document.body.appendChild(frame);
+            const owner = frame.contentWindow;
+            const doc = owner.document;
+            const meta = doc.createElement('meta');
+            meta.httpEquiv = 'Content-Security-Policy';
+            meta.content = "script-src 'none'";
+            const host = doc.createElement('div');
+            doc.body.appendChild(host);
+            const shadow = host.attachShadow({mode: 'open'});
+            const results = [];
+            for (const parent of [doc.createDocumentFragment(), doc.createElement('head'), doc.body, shadow.appendChild(doc.createElement('head'))]) {
+                parent.appendChild(meta);
+                results.push(runScript(owner));
+            }
+            const container = doc.createElement('span');
+            container.appendChild(meta);
+            doc.head.appendChild(container);
+            results.push(runScript(owner));
+            meta.remove();
+            results.push(runScript(owner));
+            results.push(runScript(window));
+            return JSON.stringify(results);
+        })()"#)
+        .unwrap();
+    assert_eq!(result, "[true,true,true,true,false,false,true]");
+}
+
+#[test]
 fn inserted_meta_policy_precedes_inline_style_checks_for_the_whole_batch() {
     let mut vm = new_parsed_test_vm(
         "https://inserted-meta-policy.test/",
