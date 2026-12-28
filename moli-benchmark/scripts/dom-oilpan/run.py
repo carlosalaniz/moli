@@ -40,6 +40,9 @@ GROUPS = (
     "bindings",
     "structure",
     "list_access",
+    "documents",
+    "views_hot",
+    "views_cursor",
 )
 
 
