@@ -37,8 +37,8 @@ pub use host::{
     DomScriptMutationEffects, DomSlotAssignmentChange, DomSlotMutationEffects,
     DomStyleInvalidationInputs, DomStylesheetOwnerChange, DomStylesheetOwnerChangeKind,
     DomStylesheetOwnerTransitions, DomStylesheetOwnerTreeScopes, DomTreeMutationEffects,
-    LayoutTargetChange, LayoutUpdateScope, ScriptPrepareTrigger, ScriptPrepareTriggerKind,
-    StylesheetCandidateTreeScopeSnapshots, first_strong_text_direction,
+    LayoutTargetChange, LayoutUpdateScope, ParserFragment, ScriptPrepareTrigger,
+    ScriptPrepareTriggerKind, StylesheetCandidateTreeScopeSnapshots, first_strong_text_direction,
     html_auto_directionality_root,
 };
 pub use host::{
