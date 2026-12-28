@@ -161,7 +161,7 @@ v_htmlescape = { git = "https://github.com/lexmount/v_escape", rev = "d30e780f4d
 curl = { git = "https://github.com/lexmount/curl-rust", rev = "9b1ce6195cda2221a37965da5ab2bba7bff6fa19" }
 curl-sys = { path = "vendor/curl-sys-0.4.91" }
 cookie = { git = "https://github.com/ldm0/cookie-rs", branch = "priority" }
-v8 = { git = "https://github.com/lexmount/moli_v8", rev = "27a997600d83574f6a90a05674ffa7f1b3c77b4c" }
+v8 = { git = "https://github.com/lexmount/moli_v8", rev = "6e901d6326a16f77124d0ad2da1b31bd15d52506" }
 selectors = { git = "https://github.com/lexmount/stylo", rev = "b89dc6000eee299e71a574c8dffd5c9fd1d05236" }
 servo_arc = { git = "https://github.com/lexmount/stylo", rev = "b89dc6000eee299e71a574c8dffd5c9fd1d05236" }
 stylo = { git = "https://github.com/lexmount/stylo", rev = "b89dc6000eee299e71a574c8dffd5c9fd1d05236" }
