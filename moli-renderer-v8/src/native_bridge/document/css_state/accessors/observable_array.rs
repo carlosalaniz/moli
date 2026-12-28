@@ -64,6 +64,14 @@ pub(in crate::native_bridge) fn get_or_create_adopted_style_sheets_array<'s>(
     let array = v8::Array::new(scope, 0);
     let proxy = v8::Proxy::new(scope, array.into(), handler)?;
     set_adopted_style_sheets_array_owner(scope, array, owner);
+    // The proxy retains this array. Its numeric owner ID alone cannot
+    // keep a windowless Document or an author ShadowRoot alive.
+    set_private_value(
+        scope,
+        array.into(),
+        "moli.adoptedStyleSheets.owner",
+        holder.into(),
+    );
     set_private_value(scope, array.into(), PROXY_SLOT, proxy.into());
     set_private_value(scope, holder, ADOPTED_STYLE_SHEETS_SLOT, array.into());
     Some(array)
