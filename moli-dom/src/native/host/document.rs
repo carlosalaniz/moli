@@ -1863,48 +1863,25 @@ impl DomHost {
             || self.name_index.borrow().is_some()
             || self.element_query_index.borrow().has_materialized_index();
         let mut shadow_hosts = Vec::new();
-        // Preserve the existing order (last child first, then template
-        // contents). Keep one pending record inline for short chains.
-        let mut roots = self.dom.root_refs(roots).map(|root| (root, true));
         let has_shadows = self.has_shadow_roots();
-        let mut stack = Vec::new();
-        let mut next = None;
-        while let Some((cursor, record_candidates)) =
-            next.take().or_else(|| stack.pop()).or_else(|| roots.next())
-        {
-            let node = cursor.value();
-            if !node.can_have_children() {
+        for (cursor, record_candidates) in self.insertion_subtrees_last_child_first(roots) {
+            let Some(element) = cursor.value().as_element() else {
                 continue;
-            }
+            };
             let handle = cursor.id();
-            if let Some(element) = node.as_element() {
-                if record_candidates {
-                    if record_query_candidates {
-                        self.record_named_index_element(handle, element);
-                        self.record_element_query_index_element(handle, element);
-                    }
-                    self.record_child_browsing_context_host_candidate_if_needed(
-                        handle,
-                        element.local_name(),
-                        element.namespace(),
-                    );
+            if record_candidates {
+                if record_query_candidates {
+                    self.record_named_index_element(handle, element);
+                    self.record_element_query_index_element(handle, element);
                 }
-                if has_shadows && self.shadow_root_handle(handle).is_some() {
-                    shadow_hosts.push(handle);
-                }
-                if element.template_contents().is_some()
-                    && let Some(contents) = self.dom.template_contents_fragment(handle)
-                {
-                    next = self
-                        .dom
-                        .node_ref(contents)
-                        .map(|contents| (contents, false));
-                }
+                self.record_child_browsing_context_host_candidate_if_needed(
+                    handle,
+                    element.local_name(),
+                    element.namespace(),
+                );
             }
-            for child in cursor.children() {
-                if let Some(pending) = next.replace((child, record_candidates)) {
-                    stack.push(pending);
-                }
+            if has_shadows && self.shadow_root_handle(handle).is_some() {
+                shadow_hosts.push(handle);
             }
         }
         shadow_hosts

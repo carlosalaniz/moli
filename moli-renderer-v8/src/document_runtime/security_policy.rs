@@ -357,44 +357,34 @@ impl DocumentRuntime {
         // Only actual style attributes have to cross into the mutable CSP
         // checks. A shadow tree follows its host's light children.
         let mut pending_attributes = Vec::new();
-        let has_shadow_roots = !collect_meta_with_styles && self.dom_host.has_shadow_roots();
-        let mut stack = smallvec::SmallVec::<[_; 8]>::new();
-        for root in self.dom_host.dom().root_refs(connected_roots) {
-            stack.push(root);
-            while let Some(node) = stack.pop() {
-                if let Some(element) = node.value().as_element() {
-                    let handle = node.id();
-                    if collect_meta_with_styles
-                        && element.is_html_element("meta")
-                        && let Some(document) = node.owner_document()
-                    {
-                        self.process_meta_content_security_policy_node(document.id(), node);
-                    }
-                    if let Some(source) = element.attribute("style")
-                        && !checked_attributes.contains(&handle)
-                        && unsafe { &*host_ptr }.element_inline_style_csp_state(handle)
-                            == crate::style_engine::InlineStyleCspState::Unchecked
-                    {
-                        checked_attributes.insert(handle);
-                        pending_attributes.push((handle, source.to_owned()));
-                    }
-                    if node.value().is_connected()
-                        && (element.is_inline_style_element() || element.is_html_element("link"))
-                        && !stylesheet_owners.contains(&handle)
-                    {
-                        stylesheet_owners.push(handle);
-                    }
-                    if has_shadow_roots
-                        && let Some(shadow) = self.dom_host.shadow_root_handle(handle)
-                        && let Some(shadow) = self.dom_host.dom().node_ref(shadow)
-                    {
-                        stack.push(shadow);
-                    }
+        for node in self
+            .dom_host
+            .shadow_including_subtrees_last_child_first(connected_roots)
+        {
+            if let Some(element) = node.value().as_element() {
+                let handle = node.id();
+                if collect_meta_with_styles
+                    && element.is_html_element("meta")
+                    && let Some(document) = node.owner_document()
+                {
+                    self.process_meta_content_security_policy_node(document.id(), node);
                 }
-                stack.extend(node.children());
+                if let Some(source) = element.attribute("style")
+                    && !checked_attributes.contains(&handle)
+                    && unsafe { &*host_ptr }.element_inline_style_csp_state(handle)
+                        == crate::style_engine::InlineStyleCspState::Unchecked
+                {
+                    checked_attributes.insert(handle);
+                    pending_attributes.push((handle, source.to_owned()));
+                }
+                if node.value().is_connected()
+                    && (element.is_inline_style_element() || element.is_html_element("link"))
+                    && !stylesheet_owners.contains(&handle)
+                {
+                    stylesheet_owners.push(handle);
+                }
             }
         }
-        drop(stack);
         for (handle, source) in pending_attributes {
             self.apply_inline_style_attribute_csp_check(scope, host_ptr, handle, Some(&source));
         }
@@ -1954,16 +1944,11 @@ impl DocumentRuntime {
     }
 
     pub(crate) fn process_connected_meta_content_security_policies(&self, roots: &[DomHandle]) {
-        let mut stack = smallvec::SmallVec::<[_; 8]>::new();
-        for root in self.dom_host.dom().root_refs(roots) {
-            stack.push(root);
-            while let Some(node) = stack.pop() {
-                if node.value().is_html_element_named("meta")
-                    && let Some(document) = node.owner_document()
-                {
-                    self.process_meta_content_security_policy_node(document.id(), node);
-                }
-                stack.extend(node.children());
+        for node in self.dom_host.light_subtrees_last_child_first(roots) {
+            if node.value().is_html_element_named("meta")
+                && let Some(document) = node.owner_document()
+            {
+                self.process_meta_content_security_policy_node(document.id(), node);
             }
         }
     }
