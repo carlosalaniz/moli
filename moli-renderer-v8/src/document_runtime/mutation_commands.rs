@@ -2003,7 +2003,7 @@ pub(crate) struct RuntimeMutationApplyResult {
     changed_slots: Vec<DomHandle>,
     stylesheet_owner_changes: Vec<crate::dom::native::DomStylesheetOwnerChange>,
     inline_style_attribute_csp_mutations: Vec<InlineStyleAttributeCspMutation>,
-    connected_style_csp_roots: Vec<DomHandle>,
+    connected_style_csp_roots: smallvec::SmallVec<[DomHandle; 2]>,
 }
 
 #[derive(Clone, Debug)]
@@ -2374,9 +2374,9 @@ pub(super) fn prepare_runtime_mutation_effects(
         // tree_insertion_effects marks every inserted root before considering
         // it for script preparation. Script roots are a subset, even after
         // merging mutation batches (also asserted by StyleMutationEffect).
-        effects.tree().connected_roots().to_vec()
+        smallvec::SmallVec::from_slice(effects.tree().connected_roots())
     } else {
-        Vec::new()
+        smallvec::SmallVec::new()
     };
     let devtools_dom_mutations =
         super::devtools_mutations::capture_devtools_dom_mutation_facts(dom_host, effects);
