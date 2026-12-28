@@ -1916,7 +1916,7 @@ impl ScriptVm {
                                 PageScriptHost::collect_detached_elements(
                                     &self._context_host,
                                     scope,
-                                    usize::MAX,
+                                    crate::native_bridge::DomGcTrigger::Explicit,
                                     dispatch,
                                 )
                             } else {
