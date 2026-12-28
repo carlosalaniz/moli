@@ -540,14 +540,6 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
         kind: ConstructorKind::Illegal,
     },
     ConstructorSpec {
-        interface: web_api_interfaces::CSSStyleDeclaration::DESCRIPTOR,
-        kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
-        interface: web_api_interfaces::StylePropertyMapReadOnly::DESCRIPTOR,
-        kind: ConstructorKind::Illegal,
-    },
-    ConstructorSpec {
         interface: web_api_interfaces::CSSParserRule::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
     },
@@ -560,6 +552,14 @@ const CONSTRUCTOR_SPECS_BEFORE_STREAMS: &[ConstructorSpec] = &[
     },
     css_parser::BLOCK,
     css_parser::FUNCTION,
+    ConstructorSpec {
+        interface: web_api_interfaces::CSSStyleDeclaration::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
+    ConstructorSpec {
+        interface: web_api_interfaces::StylePropertyMapReadOnly::DESCRIPTOR,
+        kind: ConstructorKind::Illegal,
+    },
     ConstructorSpec {
         interface: web_api_interfaces::CSSStyleValue::DESCRIPTOR,
         kind: ConstructorKind::Illegal,
