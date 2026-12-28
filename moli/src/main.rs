@@ -17,15 +17,32 @@ use std::process::ExitCode;
     not(any(
         target_os = "windows",
         target_env = "ohos",
+        target_os = "macos",
         all(
-            any(target_os = "macos", all(target_os = "linux", target_env = "gnu")),
-            any(target_arch = "x86_64", target_arch = "aarch64")
+            target_os = "linux",
+            target_env = "gnu",
+            any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm")
         )
     ))
 ))]
 mod allocator;
 
+#[cfg(windows)]
+#[global_allocator]
+static ALLOCATOR: moli_v8_init::allocator::Allocator = moli_v8_init::allocator::Allocator;
+
+async fn maintain_thread_cache(mut cache: moli_v8_init::allocator::Maintenance) {
+    loop {
+        tokio::time::sleep(cache.delay()).await;
+        cache.purge();
+    }
+}
+
 fn run() -> Result<()> {
+    // SAFETY: the CLI owns startup, before WebGL, Tokio and V8 workers.
+    let cache = unsafe { moli_v8_init::allocator::acquire_at_startup()? };
+    #[cfg(feature = "webgl")]
+    moli_webgl::enable();
     let cli = Cli::parse_from(normalize_args_for_compat(std::env::args_os()));
     #[cfg(unix)]
     let transport = match &cli.command {
@@ -39,12 +56,13 @@ fn run() -> Result<()> {
     let transport = ServeTransport::Tcp;
     moli_process_signal::install_immediate_exit_handlers()?;
     let runtime_thread_budget = moli::runtime_thread_budget::tokio_runtime_thread_budget();
-    tokio::runtime::Builder::new_multi_thread()
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(runtime_thread_budget)
         .max_blocking_threads(runtime_thread_budget)
         .enable_all()
-        .build()?
-        .block_on(moli::app::run_with_transport(cli, transport))
+        .build()?;
+    let _maintenance = cache.map(|cache| runtime.spawn(maintain_thread_cache(cache)));
+    runtime.block_on(moli::app::run_with_transport(cli, transport))
 }
 
 /// Claims the launcher's inherited CDP endpoints once, before starting Tokio
@@ -70,8 +88,6 @@ fn take_inherited_pipe_descriptors() -> Result<(std::os::fd::OwnedFd, std::os::f
 }
 
 fn main() -> ExitCode {
-    #[cfg(feature = "webgl")]
-    moli_webgl::enable();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

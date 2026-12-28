@@ -24,7 +24,15 @@ use tokio::sync::oneshot;
 
 use crate::{browser::BrowserWindow, cli::Cli, host::BrowserHost};
 
+#[cfg(windows)]
+#[global_allocator]
+static ALLOCATOR: moli_v8_init::allocator::Allocator = moli_v8_init::allocator::Allocator;
+
 fn main() -> anyhow::Result<()> {
+    // SAFETY: the app owns startup, before WebGL, GPUI or any engine worker.
+    if let Some(cache) = unsafe { moli_v8_init::allocator::acquire_at_startup()? } {
+        cache.start_background()?;
+    }
     moli_webgl::enable();
     let cli = Cli::parse();
     if moli_trace::cpu_profile_enabled() {
