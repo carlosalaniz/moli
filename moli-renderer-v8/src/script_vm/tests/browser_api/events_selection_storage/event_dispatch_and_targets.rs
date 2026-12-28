@@ -2401,3 +2401,113 @@ fn redispatch_after_an_empty_target_resets_only_transient_event_state() {
         "true,InvalidStateError,false,true|true,InvalidStateError,false,true"
     );
 }
+
+#[test]
+fn light_tree_dispatch_keeps_original_path_during_nested_shadow_dispatch() {
+    let mut vm = new_storage_test_vm("https://event-light-path.test/");
+    let result = vm
+        .eval(
+            r#"
+    (() => {
+      const root = document.createElement("main");
+      const nodes = [root];
+      for (let i = 0; i < 48; ++i)
+        nodes.push(nodes.at(-1).appendChild(document.createElement("div")));
+      const target = nodes.at(-1);
+      const host = document.createElement("section");
+      const outer = new Event("outer", {bubbles: true, composed: true});
+      const log = [];
+      function observe(owner) {
+        const path = outer.composedPath();
+        log.push(outer.currentTarget === owner && outer.target === target &&
+          path.length === nodes.length && path.every((node, i) => node === nodes.at(-i-1))
+          ? outer.eventPhase : "bad");
+        path.length = 0;
+      }
+      root.addEventListener("outer", () => {
+        const shadow = host.attachShadow({mode: "closed"});
+        shadow.appendChild(target);
+        nodes[15].remove();
+        nodes[15].addEventListener("outer", () => observe(nodes[15]));
+        target.addEventListener("outer", () => observe(target));
+        host.addEventListener("inner", inner => {
+          log.push(inner.target === host && inner.composedPath()[0] === host);
+          observe(root);
+        });
+        target.dispatchEvent(new Event("inner", {bubbles: true, composed: true}));
+      }, {capture: true});
+      root.addEventListener("outer", () => observe(root));
+      target.dispatchEvent(outer);
+      log.push(outer.target === target, outer.currentTarget === null, outer.composedPath().length);
+      return log.join(",");
+    })()
+    "#,
+        )
+        .expect("preserve the light tree path across changes to tree scopes");
+    assert_eq!(result, "true,1,2,3,3,true,true,0");
+}
+
+#[test]
+fn bubbling_starts_at_lazy_handlers_and_observes_new_listeners() {
+    let mut vm = new_parsed_test_vm(
+        "https://event-inline-path.test/",
+        r#"<body><main onclick="this.logged = event.eventPhase"><div><span></span></div></main>"#,
+    );
+    let result = vm
+        .eval(
+            r#"
+    (() => {
+      const root = document.createElement("section");
+      const clone = root.appendChild(document.querySelector("main").cloneNode(true));
+      const target = clone.firstChild.firstChild;
+      const log = [];
+      target.dispatchEvent(new Event("click", {bubbles: true}));
+      log.push(clone.logged);
+      clone.addEventListener("probe", event => {
+        log.push(event.eventPhase);
+        root.addEventListener("probe", later => log.push(later.currentTarget === root));
+      });
+      target.dispatchEvent(new Event("probe", {bubbles: true}));
+      return log.join(",");
+    })()
+    "#,
+        )
+        .expect("invoke a cloned inline handler and dynamically registered ancestors");
+    assert_eq!(result, "3,3,true");
+}
+
+#[test]
+fn light_tree_dispatch_keeps_original_wrappers_during_adoption() {
+    let mut vm = new_parsed_test_vm("https://event-adopt-path.test/", "<!doctype html><body>");
+    let result = vm
+        .eval(
+            r#"
+    (() => {
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      const root = document.createElement("main");
+      const parent = root.appendChild(document.createElement("div"));
+      const target = parent.appendChild(document.createElement("button"));
+      const log = [];
+      const observe = function(e) {
+        const path = e.composedPath();
+        log.push(e.target === target && e.currentTarget === this &&
+          path.length === 3 && path[0] === target && path[1] === parent && path[2] === root
+          ? e.eventPhase : "bad");
+      };
+      root.addEventListener("test", () => {
+        frame.contentDocument.adoptNode(parent);
+        log.push(target.ownerDocument === frame.contentDocument);
+      }, true);
+      target.addEventListener("test", observe);
+      parent.addEventListener("test", observe);
+      root.addEventListener("test", observe);
+      const event = new Event("test", {bubbles: true});
+      target.dispatchEvent(event);
+      log.push(event.target === target);
+      return log.join(",");
+    })()
+    "#,
+        )
+        .expect("preserve targets after adoption into a different window");
+    assert_eq!(result, "true,2,3,3,true");
+}
