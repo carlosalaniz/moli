@@ -105,9 +105,10 @@
   }
 
   // Vary how many matches already have a wrapper without using the selector
-  // itself to prime the cache. Match counts straddle the eager snapshot limit.
+  // itself to prime the cache. Match counts straddle the old eager snapshot
+  // limit. Use enough trees to resolve sub-millisecond snapshot creation.
   function snapshot(size, held, selector) {
-    const copies = 8;
+    const copies = 32;
     const markup = '<section class="r"><b>v</b></section>'.repeat(size);
     let roots, keep;
     return {

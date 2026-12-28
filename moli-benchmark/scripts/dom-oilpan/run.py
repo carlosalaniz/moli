@@ -39,6 +39,7 @@ GROUPS = (
     "paths",
     "bindings",
     "structure",
+    "list_access",
 )
 
 
