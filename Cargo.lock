@@ -5939,6 +5939,7 @@ dependencies = [
  "app_units",
  "base64 0.23.1",
  "bytes",
+ "cc",
  "crossbeam-channel",
  "cssparser",
  "curl",
