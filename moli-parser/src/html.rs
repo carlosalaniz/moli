@@ -689,12 +689,8 @@ impl Default for ParserInputQueue {
 
 impl DocumentStream {
     fn new_text_document(target: ParserStreamHtmlTreeSinkTarget) -> Self {
-        let mut options = html_parse_opts_with_scripting(false);
-        // The byte decoder has already consumed the transport BOM. In plaintext
-        // every remaining U+FEFF is content, including at a chunk boundary.
-        options.tokenizer.discard_bom = false;
         Self {
-            inner: HtmlTreeSinkStream::from_target_with_options(target, options),
+            inner: HtmlTreeSinkStream::from_target_with_scripting(target, false),
             input: RefCell::default(),
         }
     }
@@ -2089,6 +2085,37 @@ mod tests {
     const HTML_NS: &str = "http://www.w3.org/1999/xhtml";
     const MATHML_NS: &str = "http://www.w3.org/1998/Math/MathML";
     const SVG_NS: &str = "http://www.w3.org/2000/svg";
+
+    #[test]
+    fn html_documents_preserve_decoded_feff_across_feeds_and_script_resumption() {
+        let url = Url::parse("https://example.test/decoded").unwrap();
+        let parser = HtmlParser::SCRIPTING_DISABLED;
+        let stream = parser.start_document(url.clone());
+        for piece in [
+            "\u{feff}first",
+            "\u{feff}second",
+            "<script></script>\u{feff}third",
+        ] {
+            stream.feed(piece);
+        }
+        let document = stream.finish_dom_host();
+        let body = document.document_body_handle().unwrap();
+        assert_eq!(
+            document.text_content(body).as_deref(),
+            Some("\u{feff}first\u{feff}second\u{feff}third")
+        );
+
+        let prefix = "<i title=\"";
+        let value = "x".repeat(crate::STREAM_CHUNK_BYTES - prefix.len());
+        let source = format!("{prefix}{value}\u{feff}y\">ok</i>");
+        let host = parser.parse_dom_host_without_declarative_shadow_roots(url, &source);
+        let body = host.document_body_handle().unwrap();
+        let i = host.first_child(body).unwrap();
+        assert_eq!(
+            host.get_attribute(i, "title"),
+            Some(format!("{value}\u{feff}y"))
+        );
+    }
 
     #[test]
     fn text_document_stream_preserves_literal_markup_and_leading_newline() {

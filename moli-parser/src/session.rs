@@ -299,9 +299,6 @@ impl HtmlParserSession {
         let tree_builder =
             EmbedderPausingTreeBuilder::new_for_fragment(sink, context, opts.tree_builder);
         let tokenizer_options = TokenizerOpts {
-            // A fragment is already a DOM string. U+FEFF is data even at
-            // the beginning of the string or a later tokenizer feed.
-            discard_bom: false,
             initial_state: Some(
                 tree_builder
                     .inner
@@ -511,6 +508,12 @@ pub(super) fn html_parse_opts_with_scripting(scripting_enabled: bool) -> ParseOp
             scripting_enabled,
             ..TreeBuilderOpts::default()
         },
-        ..ParseOpts::default()
+        // The network decoder already consumed any byte-order signature.
+        // DOM strings have no transport bytes at all. html5ever checks the
+        // flag at every feed, including resumes immediately after a script.
+        tokenizer: TokenizerOpts {
+            discard_bom: false,
+            ..TokenizerOpts::default()
+        },
     }
 }

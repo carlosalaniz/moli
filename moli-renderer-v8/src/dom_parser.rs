@@ -403,9 +403,8 @@ pub(crate) fn parse_browsing_context_document_projection_from_source<'s>(
     character_set: Option<&str>,
     html_parser: HtmlParser,
 ) -> Option<v8::Local<'s, v8::Object>> {
-    let source = preserve_decoded_bom_only_browsing_context_body(source, content_type);
     let (parsed, kind) =
-        parse_browsing_context_document_snapshot(document_url, &source, content_type, html_parser);
+        parse_browsing_context_document_snapshot(document_url, source, content_type, html_parser);
     build_detached_document_object_from_dom_host_with_content_type(
         scope,
         kind.bridge_kind(),
@@ -413,21 +412,6 @@ pub(crate) fn parse_browsing_context_document_projection_from_source<'s>(
         content_type,
         character_set,
     )
-}
-
-pub(crate) fn preserve_decoded_bom_only_browsing_context_body<'a>(
-    source: &'a str,
-    content_type: Option<&str>,
-) -> std::borrow::Cow<'a, str> {
-    if source == "\u{feff}"
-        && !content_type.is_some_and(|mime| {
-            is_xml_document_mime(mime) || moli_web_mime::is_text_document_mime(mime)
-        })
-    {
-        std::borrow::Cow::Borrowed("<body>\u{feff}</body>")
-    } else {
-        std::borrow::Cow::Borrowed(source)
-    }
 }
 
 fn parse_browsing_context_document_snapshot(
