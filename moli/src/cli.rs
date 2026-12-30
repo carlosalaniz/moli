@@ -782,6 +782,11 @@ pub struct CommonArgs {
     #[arg(long)]
     pub block_host_file_access: bool,
 
+    /// Let automation send downloads to this absolute directory while
+    /// --block-host-file-access is on. Every other path stays blocked.
+    #[arg(long, value_name = "DIR", value_parser = parse_download_dir)]
+    pub download_dir: Option<PathBuf>,
+
     /// Block CIDRs for directly connected request targets. Proxy-resolved
     /// targets must be filtered by the configured proxy.
     #[arg(long)]
@@ -833,6 +838,13 @@ pub struct CommonArgs {
         requires = "web_bot_auth_key_file"
     )]
     pub web_bot_auth_profile: WebBotAuthProfileChoice,
+}
+
+fn parse_download_dir(value: &str) -> Result<PathBuf, String> {
+    let dir = PathBuf::from(value);
+    dir.is_absolute()
+        .then_some(dir)
+        .ok_or_else(|| "the download directory must be an absolute path".to_owned())
 }
 
 fn parse_private_network_exception(raw: &str) -> Result<url::Host, String> {

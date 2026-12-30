@@ -137,6 +137,10 @@ fn apply_common_args(config: &mut AppConfig, common: &CommonArgs) -> Result<()> 
         .set_local_file_policy(local_file_policy);
     config
         .browser
+        .fetch_mut()
+        .set_download_dir(common.download_dir.clone());
+    config
+        .browser
         .set_web_security_disabled(common.disable_web_security);
     let layout_policy = if common.realtime {
         LayoutPolicy::Realtime

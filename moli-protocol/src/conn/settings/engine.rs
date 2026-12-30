@@ -167,6 +167,15 @@ impl CdpConnection {
             .local_file_policy()
     }
 
+    /// Whether the startup policy lets automation send downloads to `path`.
+    pub(crate) fn allows_download_path(&self, path: Option<&str>) -> bool {
+        path.is_none_or(|path| {
+            self.standalone_navigation_engine
+                .fetch_config()
+                .allows_download_path(std::path::Path::new(path))
+        })
+    }
+
     pub(crate) fn fetch_config(&self) -> &moli_fetch::FetchConfig {
         self.browser_context
             .as_ref()

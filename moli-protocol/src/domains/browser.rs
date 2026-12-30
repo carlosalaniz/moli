@@ -422,7 +422,7 @@ pub(crate) fn set_download_behavior_command_output_plan(
     if !is_valid_download_behavior(params.behavior.as_str()) {
         return CommandOutputPlan::error(-32602, "InvalidParams");
     }
-    if params.download_path.is_some() && conn.local_file_policy().blocks_host_file_access() {
+    if !conn.allows_download_path(params.download_path.as_deref()) {
         // CDP clients configure downloads while attaching. Acknowledge the
         // ignored request so initialization can proceed under the host policy.
         return CommandOutputPlan::success();
@@ -506,9 +506,8 @@ fn execute_devtools_set_download_behavior(
 
     // Classic WebDriver only constructs this command for a server-created
     // session directory. BiDi supplies its destination in the wire command.
-    if behavior.download_path.is_some()
-        && command.context.protocol != FrontendProtocol::WebDriverClassic
-        && conn.local_file_policy().blocks_host_file_access()
+    if command.context.protocol != FrontendProtocol::WebDriverClassic
+        && !conn.allows_download_path(behavior.download_path.as_deref())
     {
         return Ok(AutomationResult::Empty);
     }

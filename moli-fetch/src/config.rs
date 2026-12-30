@@ -66,6 +66,7 @@ pub struct FetchConfig {
     block_cidrs: Vec<AnyIpCidr>,
     allowed_private_hosts: Arc<[url::Host]>,
     local_file_policy: LocalFilePolicy,
+    download_dir: Option<PathBuf>,
     tls: CurlTlsConfig,
     web_bot_auth: Option<WebBotAuthSigner>,
 }
@@ -287,6 +288,17 @@ impl FetchConfig {
 
     pub fn local_file_policy(&self) -> LocalFilePolicy {
         self.local_file_policy
+    }
+
+    /// The one directory downloads may go to while host file access is blocked.
+    pub fn set_download_dir(&mut self, dir: Option<PathBuf>) {
+        self.download_dir = dir;
+    }
+
+    /// Whether automation may send downloads to `path`.
+    pub fn allows_download_path(&self, path: &Path) -> bool {
+        !self.local_file_policy.blocks_host_file_access()
+            || self.download_dir.as_deref() == Some(path)
     }
 
     pub fn set_tls_verify_host(&mut self, tls_verify_host: bool) {
@@ -566,6 +578,7 @@ impl Default for FetchConfig {
             block_cidrs: Vec::new(),
             allowed_private_hosts: Arc::default(),
             local_file_policy: LocalFilePolicy::default(),
+            download_dir: None,
             tls: CurlTlsConfig::default(),
             web_bot_auth: None,
         }

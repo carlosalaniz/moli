@@ -162,6 +162,7 @@ fn parses_explicit_fetch_command_with_compatibility_flags() {
                 block_private_networks: false,
                 private_network_exceptions: vec![],
                 block_host_file_access: false,
+                download_dir: None,
                 block_cidrs: None,
                 log_level: Some(LogLevel::Info),
                 log_filter_scopes: Some("http,event".to_owned()),

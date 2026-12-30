@@ -64,6 +64,33 @@ async fn acknowledges_blocked_download_settings_without_applying_them() {
     });
 }
 
+#[tokio::test]
+async fn applies_download_settings_for_the_directory_chosen_at_startup_only() {
+    let mut fetch = moli_fetch::FetchConfig::default();
+    fetch.set_local_file_policy(moli_fetch::LocalFilePolicy::BlockHostFileAccess);
+    fetch.set_download_dir(Some("/tmp/host-downloads".into()));
+    let mut ctx =
+        crate::testing::TestContext::from_conn(CdpConnection::new_with_fetch_config(fetch));
+
+    for (id, path, applied) in [
+        (1, "/tmp/client-downloads", false),
+        (2, "/tmp/host-downloads/../client-downloads", false),
+        (3, "/tmp/host-downloads", true),
+    ] {
+        ctx.process_async(json!({
+            "id": id,
+            "method": "Browser.setDownloadBehavior",
+            "params": { "behavior": "allowAndName", "downloadPath": path }
+        }))
+        .await;
+        ctx.expect_result(id, json!({}), None);
+        ctx.with_fixture(move |conn| {
+            let settings = conn.download_behavior.effective_for_browser_context(None);
+            assert_eq!(settings.download_path.as_deref(), applied.then_some(path));
+        });
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn browser_version_ignores_runtime_identity_changes() {
     use crate::testing::TestContext;
