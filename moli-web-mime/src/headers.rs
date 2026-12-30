@@ -1,4 +1,4 @@
-use crate::classification::is_binary_document_mime_type;
+use crate::classification::{is_binary_document_mime_type, is_download_only_mime_type};
 use crate::parse::mime_essence;
 
 pub fn response_header_value(headers: &[(String, Vec<u8>)], name: &str) -> Option<String> {
@@ -86,6 +86,16 @@ pub fn response_headers_indicate_attachment_download(headers: &[(String, Vec<u8>
             .disposition
                 == content_disposition::DispositionType::Attachment
     })
+}
+
+/// Whether a top-level navigation to this response is a download, as in Chromium: the server says
+/// attachment, or the type is one a page can't show. PDF is among them, because Moli has no viewer.
+/// A response without a usable type is left to sniffing.
+pub fn response_headers_indicate_navigation_download(headers: &[(String, Vec<u8>)]) -> bool {
+    response_headers_indicate_attachment_download(headers)
+        || response_document_content_type(headers)
+            .as_deref()
+            .is_some_and(is_download_only_mime_type)
 }
 
 pub fn response_headers_indicate_binary_document(headers: &[(String, Vec<u8>)]) -> bool {

@@ -254,3 +254,47 @@ pub fn is_binary_document_mime_type(input: &str) -> bool {
                 | "application/wasm"
         )
 }
+
+/// Types that Chromium saves instead of showing when a tab navigates to them.
+pub fn is_download_only_mime_type(input: &str) -> bool {
+    let Some(essence) = mime_essence(input) else {
+        return false;
+    };
+    if is_text_mime_essence(&essence) {
+        // Chromium's list of text types that are meant for another program.
+        return matches!(
+            essence.as_str(),
+            "text/calendar"
+                | "text/comma-separated-values"
+                | "text/csv"
+                | "text/directory"
+                | "text/ldif"
+                | "text/ofx"
+                | "text/qif"
+                | "text/rtf"
+                | "text/tab-separated-values"
+                | "text/tsv"
+                | "text/vcalendar"
+                | "text/vcard"
+                | "text/vnd.sun.j2me.app-descriptor"
+                | "text/x-calendar"
+                | "text/x-csv"
+                | "text/x-ms-iqy"
+                | "text/x-ms-odc"
+                | "text/x-qif"
+                | "text/x-vcalendar"
+                | "text/x-vcard"
+                | "text/x-vcf"
+        );
+    }
+    !is_supported_document_mime_type(&essence)
+        && !essence.starts_with("multipart/")
+        && !matches!(
+            essence.as_str(),
+            // Neither names a type. Browsers look at the content instead.
+            "application/unknown"
+                | "application/x-unknown-content-type"
+                | "unknown/unknown"
+                | "*/*"
+        )
+}

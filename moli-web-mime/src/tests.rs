@@ -1154,3 +1154,43 @@ fn nosniff_tokens_only_trim_http_tab_and_space() {
         assert!(!determine_nosniff(&headers), "{value:?}");
     }
 }
+
+#[test]
+fn navigation_downloads_files_a_page_cannot_show() {
+    let navigates_to = |name: &str, value: &str| {
+        response_headers_indicate_navigation_download(&[(
+            name.to_owned(),
+            value.as_bytes().to_vec(),
+        )])
+    };
+    for file in [
+        "text/csv; charset=utf-8",
+        "application/pdf",
+        "application/zip",
+        "application/octet-stream",
+        "application/x-ofx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ] {
+        assert!(navigates_to("Content-Type", file), "{file}");
+    }
+    for page in [
+        "text/html; charset=utf-8",
+        "application/xhtml+xml",
+        "image/svg+xml",
+        "text/plain",
+        "application/json",
+        "text/javascript",
+        "image/png",
+        "video/mp4",
+        "multipart/x-mixed-replace; boundary=x",
+        "unknown/unknown",
+        "",
+    ] {
+        assert!(!navigates_to("Content-Type", page), "{page}");
+    }
+    assert!(navigates_to("Content-Disposition", "attachment"));
+    assert!(!navigates_to(
+        "Content-Disposition",
+        "inline; filename=report.pdf"
+    ));
+}

@@ -14,7 +14,7 @@ use moli_core::download::{
 use moli_core::network::{NavigationInterception, ResourceRequestClient};
 use moli_core::page::RendererPendingDownloadActivation;
 use moli_fetch::{FetchCancelHandle, Request};
-use moli_web_mime::response_headers_indicate_attachment_download;
+use moli_web_mime::response_headers_indicate_navigation_download;
 use parking_lot::Mutex;
 use url::Url;
 
@@ -1191,7 +1191,7 @@ fn artifact_file_name(behavior: &str, guid: &str, suggested_filename: String) ->
 }
 
 pub(crate) fn response_headers_indicate_download(headers: &[(String, Vec<u8>)]) -> bool {
-    response_headers_indicate_attachment_download(headers)
+    response_headers_indicate_navigation_download(headers)
 }
 
 #[cfg(test)]

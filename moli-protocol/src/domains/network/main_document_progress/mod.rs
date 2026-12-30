@@ -1527,7 +1527,7 @@ pub(crate) fn emit_child_document_navigation_network_background_events(
         has_extra_info,
     ));
     if !matches!(network.status, 204 | 205)
-        && moli_web_mime::response_headers_indicate_attachment_download(&network.response_headers)
+        && moli_web_mime::response_headers_indicate_navigation_download(&network.response_headers)
     {
         output.emit_event(MainDocumentNavigationProgressEvent::LoadingFailed {
             target,
